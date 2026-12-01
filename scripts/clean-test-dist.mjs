@@ -1,6 +1,7 @@
-// Removes the output of the previous `npm run test:sites` or `check:real`, so
-// that a stale file can never hide a problem in the next build. The paths are
-// fixed and the script takes no arguments. On Windows an indexer or antivirus can
+// Removes the output of the previous `npm run test:sites` or `check:real` (the
+// real sites and the fixture site), so that a stale file can never hide a
+// problem in the next build. The paths are fixed and the script takes no
+// arguments. On Windows an indexer or antivirus can
 // hold a file for a moment, so a failed removal is retried.
 //
 // The stored results of the reference generators (`.cache/reference`) and the
@@ -13,7 +14,7 @@
 import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-for (const path of ['../.cache/test-dist']) {
+for (const path of ['../.cache/test-dist', '../.cache/test-fixture-dist']) {
   rmSync(fileURLToPath(new URL(path, import.meta.url)), {
     recursive: true,
     force: true,

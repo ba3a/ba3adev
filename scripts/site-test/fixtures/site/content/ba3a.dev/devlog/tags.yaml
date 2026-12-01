@@ -1,0 +1,12 @@
+# Photos below "walks" keep their position; every other photo of the site loses it.
+walks:
+  name: Walks
+  description: Made-up walks and their pictures.
+  location: keep
+walks/harbour:
+  name: Harbour
+dev:
+  name: Development
+  description: Notes about pretend code.
+dev/testing:
+  name: Testing

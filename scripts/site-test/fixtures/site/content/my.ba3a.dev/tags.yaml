@@ -1,0 +1,12 @@
+# Photos below "outings" keep their position; every other photo of the site loses it.
+outings:
+  name: Поездки
+  description: Выдуманные поездки и снимки из них.
+  location: keep
+outings/dacha:
+  name: Дача
+workshop:
+  name: Мастерская
+  description: Записи о выдуманных поделках.
+workshop/drawings:
+  name: Чертежи

@@ -1,0 +1,13 @@
+# A made-up tool with a plain page (index.md, no landing file). The folder is named "coffer"
+# because the footer of the ba3a theme links /made/coffer/.
+name: Coffer stand-in
+pitch: A pretend tool that gives the tests a plain project page.
+kind: tool
+status: released
+card: card.png
+cardAlt: A pale chest drawn with a few rectangles on a dark background.
+featured: true
+order: 3
+tag: coffer
+license: MIT
+repo: https://code.example/fixture/coffer

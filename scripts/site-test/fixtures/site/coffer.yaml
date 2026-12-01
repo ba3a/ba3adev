@@ -1,0 +1,53 @@
+# The fixture site of the site tests: a made-up copy of the two sites of the repository, with the
+# same themes and settings as the coffer.yaml at the repository root (fixture-site.test.mjs checks
+# that) but its own content and .example addresses. "npm run build:fixture" builds it into
+# .cache/test-fixture-dist. It builds the preview first, so the report in .coffer/ is the one of
+# the production build.
+#
+# The build must need no network and no clone: do not add a git docs source or a remote video.
+#
+# The footer of the ba3a theme links /made/coffer/, so the ba3a site must keep a project with the
+# folder name "coffer". Its text is made up like everything else here.
+#
+# The photos are ordinary files in git, written by
+# "node scripts/make-placeholders.mjs --fixture-photos"; there is no media store.
+sites:
+  - id: ba3a.dev
+    baseUrl: https://ba3a.example
+    lang: en
+    timezone: Europe/Samara
+    title: Fixture Workshop
+    description: A made-up site that the tests build.
+    contentDir: content/ba3a.dev
+    theme: ../../../../themes/ba3a
+    contentLicense: Fixture text, no rights reserved
+    typography: { hangLines: true }
+    links:
+      - { label: Code, url: "https://code.example/fixture" }
+      - { label: Email, url: "mailto:hello@ba3a.example" }
+    blogs:
+      - { id: devlog, dir: content/ba3a.dev/devlog, prefix: devlog, title: Devlog, shareSummary: true, index: full }
+    urls: { projects: made, docs: docs, tags: tags, series: series }
+    projects: { dir: content/ba3a.dev/projects }
+    location: { default: strip, camera: strip }
+    icon: assets/brand/icon-192.png
+    favicon: assets/brand/favicon.ico
+    appleTouchIcon: assets/brand/apple-touch-icon.png
+
+  - id: my.ba3a.dev
+    baseUrl: https://my.ba3a.example
+    lang: ru
+    timezone: Europe/Samara
+    title: Тестовый блог
+    description: Выдуманный блог, который собирают тесты.
+    contentDir: content/my.ba3a.dev
+    theme: ../../../../themes/my
+    contentLicense: Тестовый текст, без ограничений
+    typography: { hangLines: true }
+    # The content folder is also the folder of the root blog, so it holds posts only.
+    blogs:
+      - { id: blog, dir: content/my.ba3a.dev, prefix: "", title: Блог, index: full }
+    location: { default: strip, camera: strip }
+    icon: assets/brand/icon-192.png
+    favicon: assets/brand/favicon.ico
+    appleTouchIcon: assets/brand/apple-touch-icon.png
