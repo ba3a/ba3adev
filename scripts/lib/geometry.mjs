@@ -271,3 +271,109 @@ export function parseArgs(argv) {
   }
   return options;
 }
+
+/**
+ * @typedef {{ width: number | string, style: string, color: string }} BorderSide
+ * @typedef {{ left: number, right: number, top?: number, bottom?: number }} Box
+ */
+
+/**
+ * True when a border side is visible: width above 0, a style other than none or hidden, and a
+ * colour that is not transparent. Same rule as the in-page reader.
+ *
+ * @param {BorderSide | null | undefined} border
+ */
+export function isVisibleBorder(border) {
+  if (!border) return false;
+  const width = parseFloat(String(border.width));
+  if (!(width > 0) || border.style === 'none' || border.style === 'hidden') return false;
+  const color = String(border.color).trim();
+  return color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color);
+}
+
+/**
+ * Every post list item except the last has a visible bottom border; the last has none.
+ *
+ * @param {{ label: string, borderBottom: BorderSide }[]} items In document order.
+ * @returns {Problem[]}
+ */
+export function checkPostSeparators(items) {
+  /** @type {Problem[]} */
+  const problems = [];
+  items.forEach((item, index) => {
+    const last = index === items.length - 1;
+    const visible = isVisibleBorder(item.borderBottom);
+    if (!last && !visible) problems.push({ check: 'post-separator', detail: `${item.label} has no visible bottom border` });
+    if (last && visible) problems.push({ check: 'post-separator', detail: `${item.label} is the last item and has a bottom border` });
+  });
+  return problems;
+}
+
+/**
+ * The space above and below the rule between two posts is equal within the tolerance.
+ *
+ * @param {{ label: string, above: number, below: number }[]} gaps Pixels from the rule to the content on each side.
+ * @returns {Problem[]}
+ */
+export function checkRuleGaps(gaps) {
+  return gaps
+    .filter((gap) => !closeTo(gap.above, gap.below))
+    .map((gap) => ({ check: 'rule-gap', detail: `${gap.label} gap above ${px(gap.above)}, below ${px(gap.below)}` }));
+}
+
+/** The computed properties that make up the typography of a block. */
+export const TYPOGRAPHY_PROPERTIES = Object.freeze(['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform']);
+
+/**
+ * Two blocks have the same computed typography.
+ *
+ * @param {string} labelA
+ * @param {Record<string, string>} styleA
+ * @param {string} labelB
+ * @param {Record<string, string>} styleB
+ * @param {readonly string[]} [properties]
+ * @returns {Problem[]}
+ */
+export function checkSameTypography(labelA, styleA, labelB, styleB, properties = TYPOGRAPHY_PROPERTIES) {
+  return properties
+    .filter((name) => styleA[name] !== styleB[name])
+    .map((name) => ({ check: 'typography', detail: `${name} differs: ${labelA} ${styleA[name]}, ${labelB} ${styleB[name]}` }));
+}
+
+/**
+ * A box stays inside its column, and when its content is wider than the box, the box scrolls
+ * inside itself (overflow-x auto or scroll) instead of widening the page.
+ *
+ * @param {{ label: string, box: Box, column: Box, scrollWidth: number, clientWidth: number, overflowX: string }} input
+ * @returns {Problem[]}
+ */
+export function checkWithinColumn({ label, box, column, scrollWidth, clientWidth, overflowX }) {
+  /** @type {Problem[]} */
+  const problems = [];
+  if (box.left < column.left - EDGE_TOLERANCE || box.right > column.right + EDGE_TOLERANCE) {
+    problems.push({
+      check: 'column-overflow',
+      detail: `${label} ${px(box.left)}-${px(box.right)} exceeds column ${px(column.left)}-${px(column.right)}`,
+    });
+  }
+  if (scrollWidth > clientWidth + EDGE_TOLERANCE && overflowX !== 'auto' && overflowX !== 'scroll') {
+    problems.push({ check: 'inner-scroll', detail: `${label} content ${scrollWidth} is wider than the box ${clientWidth} and overflow-x is ${overflowX}` });
+  }
+  return problems;
+}
+
+/**
+ * Two boxes have equal edges on the given sides.
+ *
+ * @param {string} labelA
+ * @param {Box} a
+ * @param {string} labelB
+ * @param {Box} b
+ * @param {readonly ('left' | 'right' | 'top' | 'bottom')[]} [sides]
+ * @returns {Problem[]}
+ */
+export function checkEqualEdges(labelA, a, labelB, b, sides = ['left', 'right']) {
+  return sides
+    .filter((side) => !closeTo(/** @type {number} */ (a[side]), /** @type {number} */ (b[side])))
+    .map((side) => ({ check: `edge-${side}`, detail: `${side} edges differ: ${labelA} ${px(/** @type {number} */ (a[side]))}, ${labelB} ${px(/** @type {number} */ (b[side]))}` }));
+}

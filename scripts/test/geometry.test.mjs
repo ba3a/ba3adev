@@ -13,14 +13,20 @@ import {
   SITES,
   WIDTHS,
   browserCandidates,
+  checkEqualEdges,
   checkFrame,
+  checkPostSeparators,
   checkRuleEnds,
+  checkRuleGaps,
+  checkSameTypography,
   checkScrollWidth,
   checkStatus,
+  checkWithinColumn,
   closeTo,
   expandMatrix,
   expectedStatus,
   formatFailure,
+  isVisibleBorder,
   parseArgs,
   pickBrowser,
 } from '../lib/geometry.mjs';
@@ -291,4 +297,68 @@ test('main returns 2 when CHROME_PATH is set but does not exist, even if another
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
+});
+
+const line = { width: "1px", style: "solid", color: "rgb(200, 200, 200)" };
+const noLine = { width: "0px", style: "none", color: "rgb(200, 200, 200)" };
+
+test("isVisibleBorder rejects zero width, none, hidden and transparent", () => {
+  assert.equal(isVisibleBorder(line), true);
+  assert.equal(isVisibleBorder(noLine), false);
+  assert.equal(isVisibleBorder({ ...line, style: "hidden" }), false);
+  assert.equal(isVisibleBorder({ ...line, color: "rgba(0, 0, 0, 0)" }), false);
+  assert.equal(isVisibleBorder({ ...line, color: "transparent" }), false);
+  assert.equal(isVisibleBorder(null), false);
+});
+
+test("checkPostSeparators passes with rules between posts and none after the last", () => {
+  assert.deepEqual(checkPostSeparators([{ label: "a", borderBottom: line }, { label: "b", borderBottom: line }, { label: "c", borderBottom: noLine }]), []);
+});
+
+test("checkPostSeparators fails on a missing rule and on a rule after the last item", () => {
+  const missing = checkPostSeparators([{ label: "a", borderBottom: noLine }, { label: "b", borderBottom: noLine }]);
+  assert.equal(missing.length, 1);
+  assert.match(missing[0].detail, /^a /);
+  const extra = checkPostSeparators([{ label: "a", borderBottom: line }, { label: "b", borderBottom: line }]);
+  assert.equal(extra.length, 1);
+  assert.match(extra[0].detail, /^b .*last/);
+});
+
+test("checkRuleGaps passes within 1 px and fails above", () => {
+  assert.deepEqual(checkRuleGaps([{ label: "a", above: 24, below: 24.8 }]), []);
+  const failures = checkRuleGaps([{ label: "a", above: 24, below: 26 }]);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].check, "rule-gap");
+  assert.match(failures[0].detail, /24.*26/);
+});
+
+test("checkSameTypography passes on equal styles and names each differing property", () => {
+  const style = { fontFamily: "serif", fontSize: "16px", fontWeight: "400", fontStyle: "normal", lineHeight: "24px", letterSpacing: "normal", textTransform: "none" };
+  assert.deepEqual(checkSameTypography("a", style, "b", { ...style }), []);
+  const failures = checkSameTypography("a", style, "b", { ...style, fontSize: "18px", lineHeight: "28px" });
+  assert.deepEqual(failures.map((f) => f.detail.split(" ")[0]), ["fontSize", "lineHeight"]);
+  assert.match(failures[0].detail, /16px.*18px/);
+});
+
+test("checkWithinColumn passes a box inside the column and one that scrolls inside itself", () => {
+  const column = { left: 16, right: 359 };
+  const base = { label: "pre", column, scrollWidth: 300, clientWidth: 300, overflowX: "visible" };
+  assert.deepEqual(checkWithinColumn({ ...base, box: { left: 16, right: 359 } }), []);
+  assert.deepEqual(checkWithinColumn({ ...base, box: { left: 16, right: 359 }, scrollWidth: 800, overflowX: "auto" }), []);
+});
+
+test("checkWithinColumn fails on a box wider than the column and on content that is not scrolled", () => {
+  const column = { left: 16, right: 359 };
+  const wide = checkWithinColumn({ label: "pre", box: { left: 16, right: 500 }, column, scrollWidth: 484, clientWidth: 484, overflowX: "visible" });
+  assert.deepEqual(wide.map((p) => p.check), ["column-overflow"]);
+  const loose = checkWithinColumn({ label: "pre", box: { left: 16, right: 359 }, column, scrollWidth: 800, clientWidth: 343, overflowX: "visible" });
+  assert.deepEqual(loose.map((p) => p.check), ["inner-scroll"]);
+});
+
+test("checkEqualEdges passes within 1 px and fails on the differing side", () => {
+  assert.deepEqual(checkEqualEdges("a", { left: 16, right: 359 }, "b", { left: 16.5, right: 359 }), []);
+  const failures = checkEqualEdges("a", { left: 16, right: 359 }, "b", { left: 20, right: 359 });
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].check, "edge-left");
+  assert.deepEqual(checkEqualEdges("a", { left: 0, right: 5, top: 0 }, "b", { left: 0, right: 5, top: 9 }, ["top"]).map((p) => p.check), ["edge-top"]);
 });
