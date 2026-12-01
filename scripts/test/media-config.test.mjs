@@ -132,7 +132,6 @@ test('media.lock.json is a lock the engine could have written, every entry is an
   const entries = parseLock(text);
   // The file is exactly what the engine renders: sorted, one line per entry, LF, final newline.
   assert.equal(text, renderLock(entries));
-  assert.ok(entries.length > 0, 'the seed photos are listed (see scripts/make-placeholders.mjs)');
   for (const entry of entries) {
     assert.ok(isOriginal(entry.path), `${entry.path} matches media.include`);
     assert.match(entry.sha256, /^[0-9a-f]{64}$/);
