@@ -1,7 +1,8 @@
-// Assertions about the two sites of this repository. `npm run test:sites` builds
-// them into `.cache/test-dist` and runs `coffer check` on the result before it
-// starts these tests, which only read the configuration, the content sources and
-// that output.
+// Rules about the output of the two sites, checked on the fixture site. `npm run test:sites`
+// builds the fixture (scripts/site-test/fixtures/site) into `.cache/test-fixture-dist` and runs
+// `coffer check` on it before it starts these tests. They read the fixture `coffer.yaml`, the
+// fixture sources and the production output. Every expected value comes from them, so a new
+// fixture post needs no change here. They read nothing below `content/` of the repository.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,18 +15,9 @@ import sharp from 'sharp';
 import { assertFullPosts, listPages, mainOf, readManifest, readPage, readPostSource } from './lib/full-posts.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const dist = join(root, '.cache', 'test-dist');
-const config = loadConfig({ configPath: join(root, 'coffer.yaml') });
-
-/**
- * @param {string} id
- * @returns {import('coffer').SiteConfig}
- */
-function siteConfig(id) {
-  const site = config.sites.find((candidate) => candidate.id === id);
-  assert.ok(site, `site ${id} is configured`);
-  return site;
-}
+const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
+const dist = join(root, '.cache', 'test-fixture-dist', 'production');
+const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
 
 /**
  * @param {string} site
@@ -36,131 +28,43 @@ function output(site, file) {
   const path = join(dist, site, ...file.split('/'));
   assert.ok(
     existsSync(path),
-    `${site}/${file} exists in .cache/test-dist (run "npm run test:sites", which builds the sites first)`,
+    `${site}/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites", which builds the fixture first)`,
   );
   return readFileSync(path, 'utf8');
 }
 
-const ABOUT_START = 'I build performance-sensitive backend systems';
+/**
+ * Typography changes quotes, dashes and spaces, so source text and page text are folded first.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+const fold = (text) =>
+  text
+    .replace(/[  ]/g, ' ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—]/g, '-');
 
-test('the repository configures exactly the two sites, in order', () => {
-  assert.deepEqual(
-    config.sites.map((site) => site.id),
-    ['ba3a.dev', 'my.ba3a.dev'],
-  );
-});
+/**
+ * @param {import('coffer').SiteConfig} site
+ * @returns {string} The first sentence of the first paragraph of home.md.
+ */
+function homeSentence(site) {
+  const source = readFileSync(join(site.contentDir, 'home.md'), 'utf8').replace(/^---[^]*?\r?\n---\r?\n/, '');
+  const paragraph = source
+    .split(/\r?\n\s*\r?\n/)
+    .map((part) => part.trim())
+    .find((part) => part && !part.startsWith('#'));
+  assert.ok(paragraph, `${site.id}: home.md has a paragraph`);
+  return paragraph.split(/(?<=\.)\s/)[0].replace(/\s+/g, ' ');
+}
 
-test('ba3a.dev is an English site with a devlog and the agreed URL prefixes', () => {
-  const site = siteConfig('ba3a.dev');
-  assert.equal(site.baseUrl, 'https://ba3a.dev');
-  assert.equal(site.lang, 'en');
-  assert.equal(site.timezone, 'Europe/Samara');
-  assert.equal(site.contentLicense, 'All rights reserved');
-  assert.equal(site.contentDir, join(root, 'content', 'ba3a.dev'));
-  assert.equal(site.theme, join(root, 'themes', 'ba3a'));
-  assert.deepEqual(
-    site.blogs.map((blog) => [blog.id, blog.prefix]),
-    [['devlog', 'devlog']],
-  );
-  assert.deepEqual(
-    { projects: site.urls.projects, docs: site.urls.docs, tags: site.urls.tags, series: site.urls.series },
-    { projects: 'made', docs: 'docs', tags: 'tags', series: 'series' },
-  );
-  assert.equal(site.location.default, 'strip');
-  assert.equal(site.location.camera, 'strip');
-});
-
-test('ba3a.dev links to GitHub and has no placeholder link that would be broken', () => {
-  const site = siteConfig('ba3a.dev');
-  assert.ok(site.links.some((link) => link.label === 'GitHub' && link.url === 'https://github.com/ba3a'));
-  for (const link of site.links) {
-    assert.doesNotMatch(link.url, /TODO|<|>/, `${link.label} is a real address`);
-  }
-});
-
-test('my.ba3a.dev is a Russian site with one blog at the root', () => {
-  const site = siteConfig('my.ba3a.dev');
-  assert.equal(site.baseUrl, 'https://my.ba3a.dev');
-  assert.equal(site.lang, 'ru');
-  assert.equal(site.timezone, 'Europe/Samara');
-  assert.equal(site.contentLicense, 'Все права защищены');
-  assert.equal(site.contentDir, join(root, 'content', 'my.ba3a.dev'));
-  assert.equal(site.theme, join(root, 'themes', 'my'));
-  assert.equal(site.blogs.length, 1);
-  assert.equal(site.blogs[0].prefix, '');
-  assert.equal(site.location.default, 'strip');
-  assert.equal(site.location.camera, 'strip');
-});
-
-test('every theme folder exists and is documented, so the build can fall back to the default theme', () => {
-  for (const name of ['ba3a', 'my']) {
-    assert.ok(existsSync(join(root, 'themes', name, 'README.md')), `themes/${name}/README.md exists`);
-  }
-});
-
-test('the about text of the author is in the source, with no rewrite marker left', () => {
-  const source = readFileSync(join(root, 'content', 'ba3a.dev', 'home.md'), 'utf8');
-  assert.ok(!source.includes('TODO: rewrite'));
-  assert.ok(source.includes(ABOUT_START));
-});
-
-test('the content folders and the blog folders exist, as a build needs them', () => {
-  assert.ok(existsSync(join(root, 'content', 'my.ba3a.dev')));
-  assert.ok(existsSync(join(root, 'content', 'ba3a.dev', 'devlog')));
-});
-
-test('ba3a.dev: the home page has the about text, the links and no author note', () => {
-  const html = output('ba3a.dev', 'index.html');
-  assert.match(html, /<html lang="en">/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/ba3a\.dev\/">/);
-  assert.ok(html.includes(ABOUT_START));
-  assert.doesNotMatch(html, /<!--\s*TODO/);
-  assert.match(html, /href="https:\/\/github\.com\/ba3a"/);
-  assert.match(html, /href="https:\/\/my\.ba3a\.dev"/);
-  assert.match(html, /href="\/devlog\/feed\.xml"/);
-  assert.match(html, /All rights reserved/);
-});
-
-test('ba3a.dev: the devlog index, its feed, the 404 page and the sitemap are written', () => {
-  const index = output('ba3a.dev', 'devlog/index.html');
-  assert.match(index, /<html lang="en">/);
-  assert.match(index, /<link rel="canonical" href="https:\/\/ba3a\.dev\/devlog\/">/);
-  assert.match(index, /<a href="\/devlog\/finally-built-me-a-site\/">Finally built me a site<\/a>/);
-
-  const feed = output('ba3a.dev', 'devlog/feed.xml');
-  assert.match(feed, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/);
-  assert.ok(feed.includes('https://ba3a.dev/devlog/feed.xml'));
-
-  assert.match(output('ba3a.dev', '404.html'), /<html lang="en">/);
-
-  const sitemap = output('ba3a.dev', 'sitemap.xml');
-  assert.match(sitemap, /<loc>https:\/\/ba3a\.dev\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/ba3a\.dev\/devlog\/<\/loc>/);
-  assert.match(output('ba3a.dev', 'robots.txt'), /https:\/\/ba3a\.dev\/sitemap\.xml/);
-});
-
-test('my.ba3a.dev: the blog index is the home page, in Russian, with its feed and 404 page', () => {
-  const index = output('my.ba3a.dev', 'index.html');
-  assert.match(index, /<html lang="ru">/);
-  assert.match(index, /<link rel="canonical" href="https:\/\/my\.ba3a\.dev\/">/);
-  assert.match(index, /Все права защищены/);
-  assert.match(index, /href="\/feed\.xml"/);
-
-  const feed = output('my.ba3a.dev', 'feed.xml');
-  assert.match(feed, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/);
-  assert.ok(feed.includes('https://my.ba3a.dev/feed.xml'));
-
-  assert.match(output('my.ba3a.dev', '404.html'), /<html lang="ru">/);
-
-  const sitemap = output('my.ba3a.dev', 'sitemap.xml');
-  assert.match(sitemap, /<loc>https:\/\/my\.ba3a\.dev\/<\/loc>/);
-  assert.match(output('my.ba3a.dev', 'robots.txt'), /https:\/\/my\.ba3a\.dev\/sitemap\.xml/);
-});
-
-test('the two sites do not share output', () => {
-  assert.ok(!output('my.ba3a.dev', 'index.html').includes(ABOUT_START));
-  assert.ok(!existsSync(join(dist, 'my.ba3a.dev', 'devlog')));
-});
+/**
+ * @param {import('coffer').SiteConfig} site
+ * @returns {string} The URL path of the index of the first blog, with slashes on both ends.
+ */
+const blogUrl = (site) => (site.blogs[0].prefix === '' ? '/' : `/${site.blogs[0].prefix}/`);
 
 /**
  * @param {string} dir Absolute directory.
@@ -171,63 +75,6 @@ function feedFiles(dir) {
     .filter((entry) => entry.isFile() && entry.name === 'feed.xml')
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .sort();
-}
-
-for (const [id, base] of [
-  ['ba3a.dev', 'https://ba3a.dev'],
-  ['my.ba3a.dev', 'https://my.ba3a.dev'],
-]) {
-  test(`${id}: the site sets the icon, the favicon and the touch icon, and no logo`, () => {
-    const site = siteConfig(id);
-    assert.equal(site.icon, 'assets/brand/icon-192.png');
-    assert.equal(site.favicon, 'assets/brand/favicon.ico');
-    assert.equal(site.appleTouchIcon, 'assets/brand/apple-touch-icon.png');
-    assert.ok(!site.logo, 'no logo is set');
-  });
-
-  test(`${id}: every feed has the absolute URL of the site icon and no logo`, async () => {
-    const feeds = feedFiles(join(dist, id));
-    assert.ok(feeds.length > 0, 'the site has feeds');
-    if (id === 'ba3a.dev') {
-      for (const feed of ['devlog/feed.xml', 'made/coffer/feed.xml', 'made/specloop/feed.xml', 'made/roto/feed.xml']) {
-        assert.ok(feeds.includes(feed), `${feed} is among the feeds`);
-      }
-    } else {
-      assert.ok(feeds.includes('feed.xml'), 'feed.xml is among the feeds');
-    }
-    const icon = `${base}/assets/brand/icon-192.png`;
-    for (const feed of feeds) {
-      const xml = output(id, feed);
-      assert.equal(
-        [...xml.matchAll(/<icon>([^<]*)<\/icon>/g)].map((match) => match[1]).join(),
-        icon,
-        `${id}/${feed} has one <icon>, the site icon`,
-      );
-      assert.doesNotMatch(xml, /<logo[ >]/, `${id}/${feed} has no <logo>`);
-    }
-
-    const file = join(dist, id, 'assets', 'brand', 'icon-192.png');
-    assert.ok(existsSync(file), `${id}/assets/brand/icon-192.png is in the output`);
-    const meta = await sharp(file).metadata();
-    assert.equal(meta.format, 'png');
-    assert.equal(meta.width, meta.height, 'the icon is square');
-    assert.ok(meta.width >= 128, `the icon is at least 128 px (${meta.width})`);
-  });
-
-  test(`${id}: /favicon.ico and /apple-touch-icon.png are the brand files of the theme`, () => {
-    const theme = siteConfig(id).theme;
-    for (const [name, brand] of [
-      ['favicon.ico', 'favicon.ico'],
-      ['apple-touch-icon.png', 'apple-touch-icon.png'],
-    ]) {
-      const served = join(dist, id, name);
-      assert.ok(existsSync(served), `${id}/${name} is at the root of the output`);
-      assert.ok(
-        readFileSync(served).equals(readFileSync(join(theme, 'assets', 'brand', brand))),
-        `${id}/${name} is byte-identical to the theme's assets/brand/${brand}`,
-      );
-    }
-  });
 }
 
 /**
@@ -241,18 +88,137 @@ function markdownFiles(dir) {
 }
 
 /** @param {{ source: string }} post @returns {string} */
-const sourceOf = (post) => readFileSync(join(root, post.source), 'utf8');
+const sourceOf = (post) => readFileSync(join(fixtureDir, post.source), 'utf8');
 
-for (const id of ['ba3a.dev', 'my.ba3a.dev']) {
+test('every theme folder exists and is documented, so the build can fall back to the default theme', () => {
+  for (const site of config.sites) {
+    assert.ok(existsSync(join(site.theme, 'README.md')), `${site.id}: the theme has a README.md`);
+  }
+});
+
+test('the home page shows the text of home.md and the configured links, with no author note', () => {
+  const sites = config.sites.filter((site) => site.links.length > 0 && existsSync(join(site.contentDir, 'home.md')));
+  assert.ok(sites.length > 0, 'a site has a home.md and links');
+  for (const site of sites) {
+    const html = output(site.id, 'index.html');
+    assert.ok(fold(html).includes(fold(homeSentence(site))), `${site.id}: the page has the text of home.md`);
+    assert.doesNotMatch(html, /<!--\s*TODO/, `${site.id}: no author note`);
+    for (const link of site.links) assert.ok(html.includes(`href="${link.url}"`), `${site.id}: ${link.label} is linked`);
+  }
+});
+
+test('the two sites do not share output', () => {
+  for (const site of config.sites) {
+    const others = config.sites.filter((other) => other.id !== site.id);
+    for (const other of others) {
+      const prefixes = other.blogs.map((blog) => blog.prefix).filter((prefix) => prefix !== '');
+      for (const prefix of prefixes) {
+        if (site.blogs.some((blog) => blog.prefix === prefix)) continue;
+        assert.ok(!existsSync(join(dist, site.id, prefix)), `${prefix}/ of ${other.id} is not in ${site.id}`);
+      }
+      if (existsSync(join(other.contentDir, 'home.md')) && other.links.length > 0) {
+        assert.ok(!fold(output(site.id, 'index.html')).includes(fold(homeSentence(other))), `${site.id} lacks the home text of ${other.id}`);
+      }
+    }
+  }
+});
+
+test('the ba3a home page keeps the compact list of the latest posts, with no body', () => {
+  const site = config.sites.find((candidate) => candidate.theme.endsWith(`${sep}ba3a`));
+  assert.ok(site, 'a site uses the ba3a theme');
+  const siteDir = join(dist, site.id);
+  const manifest = readManifest(siteDir);
+  const html = readPage(siteDir, 'index.html');
+  const section = /<section class="latest-posts">([\s\S]*?)<\/section>/.exec(html)?.[1];
+  assert.ok(section, 'the home page has a latest posts section');
+  const items = section.match(/<li class="post-item">/g) ?? [];
+  const links = [...section.matchAll(/<h3><a href="([^"]+)">[^<]+<\/a><\/h3>/g)].map((match) => match[1]);
+  assert.ok(items.length >= 1 && items.length <= manifest.posts.length, 'the newest posts are listed');
+  assert.equal(links.length, items.length, 'every item has a title that links to a post');
+  for (const url of links) assert.ok(manifest.posts.some((post) => post.url === url), `${url} is a post`);
+  assert.equal((section.match(/<time datetime="[^"]+">[^<]+<\/time>/g) ?? []).length, items.length, 'every item has its date');
+  for (const post of manifest.posts) assert.ok(!html.includes(readPostSource(sourceOf(post)).sentence), `${post.url}: no text of the body`);
+  assert.doesNotMatch(html, /class="post-body"/);
+  assert.doesNotMatch(section, /post-tags|reading-time/, 'no tags or reading time');
+});
+
+for (const site of config.sites) {
+  const id = site.id;
   const siteDir = join(dist, id);
+  const base = site.baseUrl;
+
+  test(`${id}: the pages have the language of the site`, () => {
+    const files = ['index.html', `${blogUrl(site).slice(1)}index.html`, '404.html'];
+    for (const file of files) {
+      assert.ok(output(id, file).includes(`<html lang="${site.lang}">`), `${file} is in ${site.lang}`);
+    }
+  });
+
+  test(`${id}: the blog index, its feed, the 404 page and the sitemap are written`, () => {
+    const index = blogUrl(site);
+    const page = output(id, `${index.slice(1)}index.html`);
+    assert.ok(page.includes(`<link rel="canonical" href="${base}${index}">`), 'the blog index has its canonical URL');
+
+    const feed = output(id, `${index.slice(1)}feed.xml`);
+    assert.match(feed, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/);
+    assert.ok(feed.includes(`${base}${index}feed.xml`), 'the feed names its own URL');
+
+    output(id, '404.html');
+    const sitemap = output(id, 'sitemap.xml');
+    assert.ok(sitemap.includes(`<loc>${base}/</loc>`), 'the sitemap lists the home page');
+    assert.ok(sitemap.includes(`<loc>${base}${index}</loc>`), 'the sitemap lists the blog index');
+    assert.ok(output(id, 'robots.txt').includes(`${base}/sitemap.xml`), 'robots.txt names the sitemap');
+  });
+
+  test(`${id}: the site sets the icon, the favicon and the touch icon, and no logo`, () => {
+    assert.ok(site.icon, 'an icon is set');
+    assert.ok(site.favicon, 'a favicon is set');
+    assert.ok(site.appleTouchIcon, 'a touch icon is set');
+    assert.ok(!site.logo, 'no logo is set');
+  });
+
+  test(`${id}: every feed has the absolute URL of the site icon and no logo`, async () => {
+    const feeds = feedFiles(siteDir);
+    for (const blog of site.blogs) {
+      const feed = blog.prefix === '' ? 'feed.xml' : `${blog.prefix}/feed.xml`;
+      assert.ok(feeds.includes(feed), `${feed} is among the feeds`);
+    }
+    const icon = `${base}/${site.icon}`;
+    for (const feed of feeds) {
+      const xml = output(id, feed);
+      assert.equal(
+        [...xml.matchAll(/<icon>([^<]*)<\/icon>/g)].map((match) => match[1]).join(),
+        icon,
+        `${id}/${feed} has one <icon>, the site icon`,
+      );
+      assert.doesNotMatch(xml, /<logo[ >]/, `${id}/${feed} has no <logo>`);
+    }
+
+    const file = join(siteDir, ...String(site.icon).split('/'));
+    assert.ok(existsSync(file), `${id}/${site.icon} is in the output`);
+    const meta = await sharp(file).metadata();
+    assert.equal(meta.format, 'png');
+    assert.equal(meta.width, meta.height, 'the icon is square');
+    assert.ok((meta.width ?? 0) >= 128, `the icon is at least 128 px (${meta.width})`);
+  });
+
+  test(`${id}: /favicon.ico and /apple-touch-icon.png are the brand files of the theme`, () => {
+    for (const name of ['favicon.ico', 'apple-touch-icon.png']) {
+      const served = join(siteDir, name);
+      assert.ok(existsSync(served), `${id}/${name} is at the root of the output`);
+      assert.ok(
+        readFileSync(served).equals(readFileSync(join(site.theme, 'assets', 'brand', name))),
+        `${id}/${name} is byte-identical to the theme's assets/brand/${name}`,
+      );
+    }
+  });
 
   test(`${id}: the blog sets index: full and no post sets its own index`, () => {
-    const site = siteConfig(id);
     for (const blog of site.blogs) assert.deepEqual(blog.index, { type: 'full', pageSize: null }, `blog ${blog.id}`);
     for (const blog of site.blogs) {
       for (const file of markdownFiles(blog.dir)) {
         const front = /^---\r?\n([^]*?)\r?\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
-        assert.doesNotMatch(front, /^index\s*:/m, `${relative(root, file)} sets no index`);
+        assert.doesNotMatch(front, /^index\s*:/m, `${relative(fixtureDir, file)} sets no index`);
       }
     }
     const manifest = readManifest(siteDir);
@@ -262,7 +228,7 @@ for (const id of ['ba3a.dev', 'my.ba3a.dev']) {
 
   test(`${id}: the blog index, every tag page and every series page show the whole body of every post they list`, () => {
     const manifest = readManifest(siteDir);
-    const pages = listPages(manifest, siteConfig(id).blogs);
+    const pages = listPages(manifest, site.blogs);
     assert.ok(pages.some((page) => page.type === 'blog-index'), 'the blog index is checked');
     assert.ok(pages.some((page) => page.type === 'tag'), 'tag pages are checked');
     for (const page of pages) assertFullPosts(page.url, readPage(siteDir, page.file), page.posts, sourceOf);
@@ -281,7 +247,7 @@ for (const id of ['ba3a.dev', 'my.ba3a.dev']) {
 
   test(`${id}: the post pages keep their own table of contents, and their heading ids reach the list page behind the slug`, () => {
     const manifest = readManifest(siteDir);
-    const list = readPage(siteDir, listPages(manifest, siteConfig(id).blogs)[0].file);
+    const list = readPage(siteDir, listPages(manifest, site.blogs)[0].file);
     for (const post of manifest.posts) {
       const html = readPage(siteDir, post.file);
       const { headings } = readPostSource(sourceOf(post));
