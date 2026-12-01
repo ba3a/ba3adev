@@ -1,7 +1,7 @@
 ---
 title: Checking the route with a script
 date: 2025-03-11 10:00
-tags: [dev/testing, coffer]
+tags: [dev/testing, coffer, tumble]
 series: fixture-trail
 seriesPosition: 2
 summary: A highlighted script, a long line, a wide table and enough headings for a table of contents.

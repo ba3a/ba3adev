@@ -150,3 +150,28 @@ test('git ignores what the fixture build writes beside its configuration', () =>
     assert.equal(result.status, 0, `git ignores ${relative(root, path)} ${result.stderr}`);
   }
 });
+
+test('the fixture game has a page with a press kit, downloadable logos, a font, a project block and a feed', () => {
+  const site = config.sites.find((candidate) => candidate.projects);
+  assert.ok(site?.projects, 'a fixture site has projects');
+  const folder = join(site.projects.dir, 'tumble');
+  const yaml = readFileSync(join(folder, 'project.yaml'), 'utf8');
+  assert.match(yaml, /^kind: game$/m);
+  assert.match(yaml, /^pressKit:$/m);
+  assert.doesNotMatch(yaml, /^\s+(itch|steam): \S/m, 'no store link');
+  for (const file of ['logo.png', 'logo.svg', 'card.png', 'key-art.png', 'OFL-Handjet.txt']) assert.ok(existsSync(join(folder, file)), file);
+  assert.equal(readFileSync(join(folder, 'handjet-latin-700.woff2')).subarray(0, 4).toString('latin1'), 'wOF2', 'the font is a woff2 file');
+
+  const prefix = site.urls?.projects ?? 'made';
+  for (const mode of ['production', 'preview']) {
+    const out = join(dist, mode, site.id, prefix, 'tumble');
+    const page = read(join(out, 'index.html'));
+    assert.match(page, /id="press-kit"/, `${mode}: press kit section`);
+    assert.match(page, /class="game-page"/, `${mode}: game page wrapper`);
+    assert.match(page, /press-kit\/tumble-logo-01\.png/, `${mode}: PNG logo download`);
+    assert.match(page, /press-kit\/tumble-logo-02\.svg/, `${mode}: SVG logo download`);
+    assert.ok(existsSync(join(out, 'press-kit', 'tumble-logo-01.png')) && existsSync(join(out, 'press-kit', 'tumble-logo-02.svg')), `${mode}: logo files`);
+    assert.ok(existsSync(join(out, 'feed.xml')), `${mode}: project feed`);
+    assert.match(page, /checking-the-route/, `${mode}: the project block links the tagged post`);
+  }
+});

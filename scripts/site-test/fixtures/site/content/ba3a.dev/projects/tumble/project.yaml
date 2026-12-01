@@ -1,0 +1,36 @@
+# A made-up game with a press kit. Its font file and the license of the font come from the
+# repository (Handjet, SIL OFL 1.1).
+name: Tumble Yard
+pitch: A pretend game about stacking crates before the tide comes in.
+kind: game
+status: in-development
+card: card.png
+cardAlt: Two flat shapes, a cream square and a green block, on a dark green background.
+logo: logo.png
+keyArt: key-art.png
+keyArtAlt: A cream moon above a green strip of water, with a tilted cream crate on it.
+featured: true
+order: 1
+tag: tumble
+platforms: [Desktop, Web]
+stores:
+  itch:
+  steam:
+accent: "#2f6f5e"
+displayFont: Handjet
+displayFontFile: handjet-latin-700.woff2
+features:
+  - Stack crates on a pier and keep them dry.
+  - Every tide changes the shape of the pier.
+  - Plays with one button.
+pressKit:
+  developer: Fixture Workshop
+  shortDescription: Stack the crates before the tide comes in.
+  longDescription: |
+    A pretend game for the tests. The player stacks crates on a pier, and the tide
+    rises a little with every stack.
+
+    Nothing here is real.
+  logos:
+    - { file: logo.png, alt: "The logo as a picture, a cream crate and a cream bar on green." }
+    - { file: logo.svg, alt: The logo as a vector file. }
