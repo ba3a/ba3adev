@@ -115,7 +115,7 @@ By hand, `npx coffer media status` shows differences and `npx coffer media lock`
 :::
 ```
 
-The words in brackets name the carousel for screen readers. A carousel holds only images. See [Carousels](https://github.com/ba3a/coffer/blob/v0.1.0/docs/carousels.md); a working example is in `content/my.ba3a.dev/pervyj/index.md`.
+The words in brackets name the carousel for screen readers. A carousel holds only images. See [Carousels](https://github.com/ba3a/coffer/blob/v0.1.0/docs/carousels.md).
 
 ## Maps and GPX
 
