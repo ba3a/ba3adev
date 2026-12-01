@@ -47,6 +47,16 @@
 // a placeholder is safe, and `--restore-photos` leaves out a photo whose lock
 // entry was removed on purpose. A lock entry whose hash the generator no longer
 // reproduces is an error: pull the original from the media store instead.
+//
+// Fixture photos
+// --------------
+// The fixture site of the tests (scripts/site-test/fixtures/site/) has one post with
+// photos per site: one captioned photo and the three photos of its carousel. They
+// are made like the seed photos, with the same camera and places, but they are
+// ordinary files in git, because media.include covers only content/:
+//
+//   node scripts/make-placeholders.mjs --fixture-photos  write the fixture photos; a file that
+//                                                        has the same content is left alone
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -355,10 +365,10 @@ export async function writePlaceholders({ root = defaultRoot, projectsDir } = {}
 // Seed photos
 // ---------------------------------------------------------------------------
 
-/** Size of a seed photo, in pixels. */
+/** Size of a photo, in pixels. */
 export const PHOTO_SIZE = Object.freeze({ width: 1600, height: 1066 });
 
-/** JPEG quality of the seed photos: small files, good enough for a made-up picture. */
+/** JPEG quality of the photos: small files, good enough for a made-up picture. */
 const PHOTO_QUALITY = 70;
 
 const CAMERA = Object.freeze({ Make: 'Placeholder Camera Co.', Model: 'Made-up 1' });
@@ -377,7 +387,7 @@ const PLACES = Object.freeze({
 });
 
 /**
- * @typedef {object} SeedPhoto
+ * @typedef {object} Photo
  * @property {string} path Path from the repository root, with forward slashes.
  * @property {'devlog' | 'woodworking'} place
  * @property {'window' | 'loop' | 'cards' | 'box'} motif
@@ -389,10 +399,10 @@ const PLACES = Object.freeze({
 /**
  * The photos of the four seed posts. Per post: one captioned photo and the three photos of its carousel.
  *
- * @type {ReadonlyArray<SeedPhoto>}
+ * @type {ReadonlyArray<Photo>}
  */
 export const SEED_PHOTOS = Object.freeze(
-  /** @type {SeedPhoto[]} */ ([
+  /** @type {Photo[]} */ ([
     { path: 'content/ba3a.dev/devlog/first/desk.jpg', place: 'devlog', motif: 'window', title: 'Desk', sky: ['#16365c', '#0b1b30'], ink: '#7fb6ff' },
     { path: 'content/ba3a.dev/devlog/first/sketch-1.jpg', place: 'devlog', motif: 'loop', title: 'Sketch 1', sky: ['#1c4a3a', '#0d241c'], ink: '#8fd6b0' },
     { path: 'content/ba3a.dev/devlog/first/sketch-2.jpg', place: 'devlog', motif: 'cards', title: 'Sketch 2', sky: ['#3a2a5c', '#1b1230'], ink: '#c4a8ff' },
@@ -412,8 +422,28 @@ export const SEED_PHOTOS = Object.freeze(
   ]),
 );
 
+const FIXTURE_CONTENT = 'scripts/site-test/fixtures/site/content';
+
 /**
- * @param {SeedPhoto['motif']} motif
+ * The photos of the fixture site. Per site: one captioned photo and the three photos of its carousel.
+ *
+ * @type {ReadonlyArray<Photo>}
+ */
+export const FIXTURE_PHOTOS = Object.freeze(
+  /** @type {Photo[]} */ ([
+    { path: `${FIXTURE_CONTENT}/ba3a.dev/devlog/photo-walk/view.jpg`, place: 'devlog', motif: 'window', title: 'View', sky: ['#16365c', '#0b1b30'], ink: '#7fb6ff' },
+    { path: `${FIXTURE_CONTENT}/ba3a.dev/devlog/photo-walk/walk-1.jpg`, place: 'devlog', motif: 'loop', title: 'Walk 1', sky: ['#1c4a3a', '#0d241c'], ink: '#8fd6b0' },
+    { path: `${FIXTURE_CONTENT}/ba3a.dev/devlog/photo-walk/walk-2.jpg`, place: 'devlog', motif: 'cards', title: 'Walk 2', sky: ['#3a2a5c', '#1b1230'], ink: '#c4a8ff' },
+    { path: `${FIXTURE_CONTENT}/ba3a.dev/devlog/photo-walk/walk-3.jpg`, place: 'devlog', motif: 'window', title: 'Walk 3', sky: ['#5c2a3a', '#301219'], ink: '#ffa8bd' },
+    { path: `${FIXTURE_CONTENT}/my.ba3a.dev/polka/shelf.jpg`, place: 'woodworking', motif: 'box', title: 'Shelf', sky: ['#7a5230', '#46301f'], ink: '#e6c590' },
+    { path: `${FIXTURE_CONTENT}/my.ba3a.dev/polka/joint-1.jpg`, place: 'woodworking', motif: 'box', title: 'Joint 1', sky: ['#6e4a22', '#3a2610'], ink: '#f0d9a8' },
+    { path: `${FIXTURE_CONTENT}/my.ba3a.dev/polka/joint-2.jpg`, place: 'woodworking', motif: 'box', title: 'Joint 2', sky: ['#5e7a8a', '#2d3d46'], ink: '#ead3a4' },
+    { path: `${FIXTURE_CONTENT}/my.ba3a.dev/polka/joint-3.jpg`, place: 'woodworking', motif: 'box', title: 'Joint 3', sky: ['#7b5a46', '#40291c'], ink: '#f4e1bd' },
+  ]),
+);
+
+/**
+ * @param {Photo['motif']} motif
  * @param {string} ink
  * @param {number} width
  * @param {number} height
@@ -463,10 +493,10 @@ function motifShapes(motif, ink, width, height) {
 
 /**
  * @param {import('opentype.js').Font} font
- * @param {SeedPhoto} photo
+ * @param {Photo} photo
  * @returns {string} The picture as SVG: a coloured background, a motif and the title.
  */
-function seedScene(font, photo) {
+function photoScene(font, photo) {
   const { width, height } = PHOTO_SIZE;
   const label = 'PLACEHOLDER PHOTO';
   const labelSize = fitSize(font, label, 54, width - 200);
@@ -492,11 +522,11 @@ function dms(parts, offset) {
 }
 
 /**
- * @param {SeedPhoto} photo
+ * @param {Photo} photo
  * @param {number} index Place of the photo in the list; it moves the position by a few arc seconds.
  * @returns {Record<string, Record<string, string>>} The EXIF data to write.
  */
-function seedExif(photo, index) {
+function photoExif(photo, index) {
   const place = PLACES[photo.place];
   return {
     IFD0: { ...CAMERA },
@@ -510,6 +540,25 @@ function seedExif(photo, index) {
 }
 
 /**
+ * @param {ReadonlyArray<Photo>} list
+ * @param {string} root The repository whose theme font is used.
+ * @returns {Promise<Map<string, Buffer>>} The bytes of each photo, by its path from the repository root.
+ */
+async function renderPhotos(list, root) {
+  const font = loadFont(join(root, 'themes', 'ba3a', 'fonts', 'Manrope-Bold.ttf'));
+  /** @type {Map<string, Buffer>} */
+  const photos = new Map();
+  for (const [index, photo] of list.entries()) {
+    const bytes = await sharp(Buffer.from(photoScene(font, photo)), { density: 72 })
+      .jpeg({ quality: PHOTO_QUALITY, mozjpeg: false, progressive: false, chromaSubsampling: '4:2:0', optimiseCoding: false })
+      .withExif(photoExif(photo, index))
+      .toBuffer();
+    photos.set(photo.path, bytes);
+  }
+  return photos;
+}
+
+/**
  * Makes the seed photos.
  *
  * @param {object} [options]
@@ -517,17 +566,18 @@ function seedExif(photo, index) {
  * @returns {Promise<Map<string, Buffer>>} The bytes of each photo, by its path from the repository root.
  */
 export async function renderSeedPhotos({ root = defaultRoot } = {}) {
-  const font = loadFont(join(root, 'themes', 'ba3a', 'fonts', 'Manrope-Bold.ttf'));
-  /** @type {Map<string, Buffer>} */
-  const photos = new Map();
-  for (const [index, photo] of SEED_PHOTOS.entries()) {
-    const bytes = await sharp(Buffer.from(seedScene(font, photo)), { density: 72 })
-      .jpeg({ quality: PHOTO_QUALITY, mozjpeg: false, progressive: false, chromaSubsampling: '4:2:0', optimiseCoding: false })
-      .withExif(seedExif(photo, index))
-      .toBuffer();
-    photos.set(photo.path, bytes);
-  }
-  return photos;
+  return renderPhotos(SEED_PHOTOS, root);
+}
+
+/**
+ * Makes the photos of the fixture site.
+ *
+ * @param {object} [options]
+ * @param {string} [options.root] The repository whose theme font is used.
+ * @returns {Promise<Map<string, Buffer>>} The bytes of each photo, by its path from the repository root.
+ */
+export async function renderFixturePhotos({ root = defaultRoot } = {}) {
+  return renderPhotos(FIXTURE_PHOTOS, root);
 }
 
 /**
@@ -546,7 +596,7 @@ function sha256Of(bytes) {
  */
 function writeNew(target, bytes) {
   mkdirSync(dirname(target), { recursive: true });
-  const temporary = join(dirname(target), '.seed-photo.part');
+  const temporary = join(dirname(target), '.photo.part');
   writeFileSync(temporary, bytes);
   renameSync(temporary, target);
 }
@@ -574,6 +624,30 @@ export async function createSeedPhotos({ root = defaultRoot } = {}) {
     written.push(path);
   }
   return { written, present };
+}
+
+/**
+ * Writes the photos of the fixture site; a file that already has the same content is left alone.
+ *
+ * @param {object} [options]
+ * @param {string} [options.root] The repository root to write below.
+ * @returns {Promise<{ written: string[], unchanged: string[] }>}
+ */
+export async function writeFixturePhotos({ root = defaultRoot } = {}) {
+  /** @type {string[]} */
+  const written = [];
+  /** @type {string[]} */
+  const unchanged = [];
+  for (const [path, bytes] of await renderFixturePhotos()) {
+    const target = join(root, ...path.split('/'));
+    if (existsSync(target) && readFileSync(target).equals(bytes)) {
+      unchanged.push(path);
+      continue;
+    }
+    writeNew(target, bytes);
+    written.push(path);
+  }
+  return { written, unchanged };
 }
 
 /**
@@ -620,11 +694,16 @@ export async function restoreSeedPhotos({ root = defaultRoot } = {}) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const flags = process.argv.slice(2);
-  if (flags.some((flag) => flag !== '--photos' && flag !== '--restore-photos')) {
-    console.error('Usage: node scripts/make-placeholders.mjs [--photos | --restore-photos]');
+  const fixtureOnly = flags.length === 1 && flags[0] === '--fixture-photos';
+  if (!fixtureOnly && flags.some((flag) => flag !== '--photos' && flag !== '--restore-photos')) {
+    console.error('Usage: node scripts/make-placeholders.mjs [--photos | --restore-photos | --fixture-photos]');
     process.exit(2);
   }
-  if (flags.includes('--restore-photos')) {
+  if (fixtureOnly) {
+    const { written, unchanged } = await writeFixturePhotos();
+    for (const file of written) console.log(`wrote ${file}`);
+    console.log(`fixture photos: ${written.length} written, ${unchanged.length} unchanged`);
+  } else if (flags.includes('--restore-photos')) {
     try {
       const { written, present, skipped } = await restoreSeedPhotos();
       for (const file of written) console.log(`restored ${file}`);

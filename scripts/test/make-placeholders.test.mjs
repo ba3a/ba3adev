@@ -1,22 +1,29 @@
 // Tests of scripts/make-placeholders.mjs: the pictures it writes are
 // deterministic, self-contained, safe to publish and in step with the files
-// committed in content/ba3a.dev/projects. They need no build and no network.
+// committed in content/ba3a.dev/projects. The photos of the fixture site are
+// committed, in step with the script, and carry camera and GPS data. The tests
+// need no build and no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import exifr from 'exifr';
 import sharp from 'sharp';
 import { inspectSvg } from 'coffer';
 
 import * as placeholders from '../make-placeholders.mjs';
 import {
   CARD_SIZE,
+  FIXTURE_PHOTOS,
   KEY_ART_SIZE,
   LOGO_SIZE,
+  renderFixturePhotos,
   renderPlaceholders,
+  writeFixturePhotos,
   writePlaceholders,
 } from '../make-placeholders.mjs';
 
@@ -144,6 +151,67 @@ test('the committed files are what the script writes (SVG byte for byte, PNG by 
       for (let at = 0; at < left.data.length; at += 1) if (Math.abs(left.data[at] - right.data[at]) > 2) different += 1;
       assert.ok(different / left.data.length < 0.001, `${file} shows the same picture`);
     }
+  }
+});
+
+const FIXTURE_CONTENT = 'scripts/site-test/fixtures/site/content';
+
+test('the fixture photos are one captioned photo and three carousel photos in a post folder of each fixture site', () => {
+  /** @type {Map<string, string[]>} */
+  const folders = new Map();
+  for (const { path } of FIXTURE_PHOTOS) {
+    const folder = posix.dirname(path);
+    folders.set(folder, [...(folders.get(folder) ?? []), posix.basename(path)]);
+  }
+  assert.deepEqual(Object.fromEntries(folders), {
+    [`${FIXTURE_CONTENT}/ba3a.dev/devlog/photo-walk`]: ['view.jpg', 'walk-1.jpg', 'walk-2.jpg', 'walk-3.jpg'],
+    [`${FIXTURE_CONTENT}/my.ba3a.dev/polka`]: ['shelf.jpg', 'joint-1.jpg', 'joint-2.jpg', 'joint-3.jpg'],
+  });
+});
+
+test('each committed fixture photo exists, is not ignored by git and carries camera and GPS tags', async () => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
+  for (const { path } of FIXTURE_PHOTOS) {
+    const file = join(root, ...path.split('/'));
+    assert.ok(existsSync(file), `${path} is committed; run "node scripts/make-placeholders.mjs --fixture-photos"`);
+    // Status 1 means "not ignored"; any other status than 0 and 1 is a failure of git itself.
+    const ignored = spawnSync('git', ['check-ignore', '-q', '--no-index', '--', path], { cwd: root, env, encoding: 'utf8' });
+    assert.equal(ignored.status, 1, `git must not ignore ${path} ${ignored.stderr}`);
+
+    const bytes = readFileSync(file);
+    const tags = await exifr.parse(bytes, { gps: true, tiff: true, ifd0: true, exif: true });
+    assert.equal(tags?.Make, 'Placeholder Camera Co.', `${path}: make`);
+    assert.equal(tags.Model, 'Made-up 1', `${path}: model`);
+    // The devlog is at Point Nemo, the woodworking blog in the middle of the North Atlantic.
+    const [latitude, longitude] = path.includes('/ba3a.dev/') ? [-48.8767, -123.3933] : [30, -40];
+    assert.ok(Math.abs(tags.latitude - latitude) < 0.05, `${path}: latitude ${tags.latitude}`);
+    assert.ok(Math.abs(tags.longitude - longitude) < 0.05, `${path}: longitude ${tags.longitude}`);
+  }
+});
+
+test('the committed fixture photos are what the script writes, byte for byte', async () => {
+  const photos = await renderFixturePhotos();
+  assert.deepEqual([...photos.keys()], FIXTURE_PHOTOS.map(({ path }) => path));
+  for (const [path, bytes] of photos) {
+    assert.ok(readFileSync(join(root, ...path.split('/'))).equals(bytes), `${path} is up to date; run "node scripts/make-placeholders.mjs --fixture-photos"`);
+  }
+});
+
+test('writing the fixture photos is idempotent, and replaces a file that differs', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ba3a-fixture-photos-'));
+  try {
+    const paths = FIXTURE_PHOTOS.map(({ path }) => path);
+    assert.deepEqual(await writeFixturePhotos({ root: directory }), { written: paths, unchanged: [] });
+
+    const past = new Date('2020-01-01T00:00:00Z');
+    for (const path of paths) utimesSync(join(directory, ...path.split('/')), past, past);
+    assert.deepEqual(await writeFixturePhotos({ root: directory }), { written: [], unchanged: paths });
+    for (const path of paths) assert.equal(statSync(join(directory, ...path.split('/'))).mtimeMs, past.getTime(), `${path} was not rewritten`);
+
+    writeFileSync(join(directory, ...paths[0].split('/')), 'stale');
+    assert.deepEqual((await writeFixturePhotos({ root: directory })).written, [paths[0]]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
