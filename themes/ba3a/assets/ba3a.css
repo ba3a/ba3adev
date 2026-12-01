@@ -276,24 +276,11 @@ main {
    style. It adds no class to the list, so these rules find a full post by its body; the
    home page's compact "Latest posts" items have none and are not touched. The rule
    between posts is the .post-item one above, at the width of the list; a full post has
-   2rem above and below it, equal on both sides. Wide content (code, tables, carousels,
-   figures) is at most as wide as the column and scrolls inside its own box. ---------- */
+   2rem above and below it, equal on both sides. The engine keeps wide content (code,
+   carousels, images) inside the column. ---------- */
 
 .post-item:has(> .post-body) {
   padding: 2rem 0;
-}
-
-.post-item > .post-body {
-  min-width: 0;
-}
-
-.post-item > .post-body :is(pre, figure, .carousel-track) {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.post-item > .post-body :is(img, video, iframe, svg, .carousel) {
-  max-width: 100%;
 }
 
 /* Tables are the one wide content that may leave the column: a table takes the

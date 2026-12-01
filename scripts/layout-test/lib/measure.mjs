@@ -112,7 +112,7 @@ export function measurePage({ typography }) {
     inList: Boolean(body.closest('.post-item')),
     column: rectOf(body),
     wide: [...body.querySelectorAll('pre, table, figure, .carousel, .carousel-track, img')]
-      .filter((el) => visible(el) && !insideClip(el, body) && !el.closest('table'))
+      .filter((el) => visible(el) && !insideClip(el, body) && !el.parentElement?.closest('table'))
       .map((el) => ({
         label: describe(el),
         isTable: el.tagName === 'TABLE',

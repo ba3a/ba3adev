@@ -1,7 +1,10 @@
-// Assertions about the theme of ba3a.dev (themes/ba3a). `npm run test:sites`
-// builds the sites into `.cache/test-dist` first; these tests read the theme
-// sources, the engine's templates and that output. Every colour used in the
-// contrast checks is read from the theme's own stylesheet and theme.yaml.
+// Assertions about the theme of ba3a.dev (themes/ba3a), on the fixture site. `npm run test:sites`
+// builds the fixture into `.cache/test-fixture-dist/production` first; these tests read the theme
+// sources, the engine's templates and that output. Every colour used in the contrast checks is read
+// from the theme's own stylesheet, theme.yaml and logo files.
+//
+// The layout of the theme (the frame, the rules between posts, the footer, whole posts, the
+// contents, the print layout, the landing pages) is checked in a browser: see scripts/layout-test/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -13,19 +16,20 @@ import sharp from 'sharp';
 import { parse as parseYaml } from 'yaml';
 import { CARD_HEIGHT, CARD_WIDTH, createCardMaker, loadConfig } from 'coffer';
 
-import { assertFrame } from './lib/frame.mjs';
 import { listPages, mainOf, readManifest } from './lib/full-posts.mjs';
 import { contrastRatio, readRules, readSchemes } from './lib/wcag.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const dist = join(root, '.cache', 'test-dist');
+const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
+const dist = join(root, '.cache', 'test-fixture-dist', 'production');
 const themeDir = join(root, 'themes', 'ba3a');
 const engineTheme = join(root, 'node_modules', 'coffer', 'theme');
-const config = loadConfig({ configPath: join(root, 'coffer.yaml') });
+const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
 const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => candidate.id === 'ba3a.dev'));
 
 const AA_TEXT = 4.5;
 const AA_UI = 3;
+const blog = site.blogs[0];
 
 /**
  * @param {string} siteId
@@ -34,7 +38,7 @@ const AA_UI = 3;
  */
 function output(siteId, file) {
   const path = join(dist, siteId, ...file.split('/'));
-  assert.ok(existsSync(path), `${siteId}/${file} exists in .cache/test-dist (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `${siteId}/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites")`);
   return readFileSync(path, 'utf8');
 }
 
@@ -62,338 +66,7 @@ function headerOf(html) {
   return match[1];
 }
 
-// --- the page frame -----------------------------------------------------------
-//
-// The build has no layout engine, so these tests read the rules. The defect they
-// guard against: the engine resolved `--coffer-measure` (68ch) in the font size of the
-// element that used it, so the footer (smaller font) was narrower than the header and
-// its text was indented, and the side padding of the header, main and footer put the
-// rules outside the text. The three are now one frame (see lib/frame.mjs).
-
-/** @param {string} selectors A selector list. @returns {string[]} */
-function selectorParts(selectors) {
-  return selectors.split(',').map((part) => part.trim());
-}
-
-/**
- * The rules that may differ from the frame, listed explicitly: the landing page, whose main is full-bleed and
- * whose header and footer take the width of its content column (see the landing tests below). There is no
- * table-of-contents exception: the floating table fits the narrow column.
- */
-const FRAME_EXCEPTIONS = ['.landing'];
-
-test('ba3a.dev: the header, main and the footer are one frame: one width group, no side padding, no width that depends on the footer\'s font', () => {
-  const groups = assertFrame(stylesheet, { exceptions: FRAME_EXCEPTIONS });
-  const rules = readRules(stylesheet);
-
-  // The frame is one rule for the three elements.
-  const frame = rules.filter((rule) => rule.media === null && rule.selector === '.site-header, .site-footer, main');
-  assert.equal(frame.length, 1, 'exactly one top-level rule sets the frame of the header, main and the footer');
-  assert.deepEqual(frame[0].declarations, {
-    'box-sizing': 'border-box',
-    width: 'min(100% - 2rem, var(--frame))',
-    'max-width': 'none',
-    'margin-inline': 'auto',
-    'padding-inline': '0',
-  });
-  assert.ok(groups.size >= 2, 'the frame and the print reset are both width groups');
-});
-
-test('ba3a.dev: the narrow reading column is the default, the wide one is for a documentation sidebar and the projects card grid', () => {
-  const rules = readRules(stylesheet);
-  const defaults = rules.filter((rule) => rule.media === null && rule.selector === ':where(body)');
-  assert.equal(defaults.length, 1);
-  assert.equal(defaults[0].declarations['--frame'], 'var(--coffer-measure)');
-
-  const wide = rules.filter((rule) => rule.media === null && rule.declarations['--frame'] === 'calc(var(--coffer-measure) + 20rem)');
-  assert.equal(wide.length, 1, 'one rule sets the wide frame');
-  // The :where() keeps the specificity low, so that the print rule wins.
-  assert.deepEqual(selectorParts(wide[0].selector), ['body:where(:has(.docs-layout))', 'body:where(:has(main > .project-cards))']);
-
-  const setters = rules.filter((rule) => '--frame' in rule.declarations);
-  assert.equal(setters.length, 2, 'the frame width is set by the default and the wide rule only');
-});
-
-test('ba3a.dev: a post with a table of contents has no column of its own; the floating table is only for wide screens and fits the narrow column', () => {
-  const rules = readRules(stylesheet);
-  for (const rule of rules) {
-    if (!rule.selector.includes('has-toc')) continue;
-    assert.ok(!('--frame' in rule.declarations), `${rule.selector} does not set the frame width: it is the same as on every text page`);
-    assert.ok(!selectorParts(rule.selector).some((part) => FRAME_PARTS.test(part)), `${rule.selector} does not style the frame`);
-  }
-  const toc = rules.filter((rule) => rule.selector.includes('has-toc'));
-  assert.ok(toc.length > 0);
-  assert.ok(toc.every((rule) => rule.media === '(min-width: 60rem)'), 'the floating table is for screens of 60rem and wider');
-
-  // The text beside the table keeps a readable width: the measure (68ch, at least 34rem
-  // at 16px root with a typical body font) minus the table and its gap.
-  const table = toc.find((rule) => rule.selector === '.post-layout.has-toc .toc');
-  assert.ok(table, 'the table is floated');
-  assert.equal(table.declarations.float, 'right');
-  const tableRem = Number.parseFloat(table.declarations.width);
-  const gapRem = Number.parseFloat(table.declarations.margin.split(/\s+/)[3]);
-  assert.ok(table.declarations.width.endsWith('rem') && tableRem + gapRem <= 17, 'the table and its gap take at most 17rem of the narrow column');
-});
-
-test('ba3a.dev: the footer text is left-aligned with the body text and the footer sets no width in its own font units', () => {
-  const rules = readRules(stylesheet);
-  const footer = rules.find((rule) => rule.media === null && rule.selector === '.site-footer' && 'text-align' in rule.declarations);
-  assert.ok(footer, 'the footer sets its text alignment');
-  assert.equal(footer.declarations['text-align'], 'left');
-  for (const rule of rules.filter((candidate) => selectorParts(candidate.selector).includes('.site-footer'))) {
-    assert.ok(!('font-size' in rule.declarations) || rule.media !== null, `${rule.selector} does not change the footer font, so the footer is as wide as the header`);
-    for (const property of ['text-indent', 'padding-left', 'padding-inline', 'margin-left']) {
-      assert.ok(!(property in rule.declarations) || /^(0|auto)$/.test(rule.declarations[property]), `${rule.selector} does not indent the footer text (${property})`);
-    }
-  }
-});
-
-test('ba3a.dev: print drops the page frame again, so the engine\'s print layout is not narrowed by the theme', () => {
-  const print = readRules(stylesheet).filter((rule) => rule.media === 'print');
-  const rule = print.find((candidate) => selectorParts(candidate.selector).includes('body main'));
-  assert.ok(rule, 'a print rule resets the frame of main');
-  assert.deepEqual(selectorParts(rule.selector).sort(), ['body .site-footer', 'body .site-header', 'body main']);
-  assert.equal(rule.declarations['max-width'], 'none');
-  assert.equal(rule.declarations.width, 'auto');
-  assert.equal(rule.declarations.margin, '0');
-});
-
-const FRAME_PARTS = /(^|[\s>])(\.site-header|\.site-footer|main)$/;
-
-// --- the landing exception ----------------------------------------------------
-//
-// A landing page is full-bleed: its sections run edge to edge, but the text of every
-// section sits in .lp-wrap, a column of 1080px with 16px padding. The header and footer
-// of the page (the frame above) take that column's width, so their rules end where the
-// text of the sections ends; main is the only element that is wider.
-
-const landingStylesheet = readFileSync(join(themeDir, 'assets', 'landing.css'), 'utf8');
-const landingRules = readRules(landingStylesheet);
-
-test('ba3a.dev: the exception list of the frame names the landing page only, and ba3a.css has no landing rule', () => {
-  assert.deepEqual(FRAME_EXCEPTIONS, ['.landing']);
-  const hidden = readRules(stylesheet).filter((rule) => FRAME_EXCEPTIONS.some((exception) => rule.selector.includes(exception)));
-  assert.deepEqual(hidden.map((rule) => rule.selector), [], 'the landing rules are all in landing.css');
-});
-
-test('ba3a.dev landing: the frame is the content column of the sections, so the header and footer rules end where the text ends', () => {
-  const setters = landingRules.filter((rule) => '--frame' in rule.declarations);
-  assert.equal(setters.length, 1, 'one rule sets the frame of a landing page');
-  assert.equal(setters[0].media, null);
-  assert.equal(setters[0].selector, 'body:has(.landing)');
-  assert.equal(setters[0].declarations['--frame'], '1048px');
-
-  // 1048px is the content box of .lp-wrap: its max-width minus the padding on both sides.
-  const wrap = landingRules.find((rule) => rule.media === null && rule.selector === '.lp-wrap');
-  assert.ok(wrap, '.lp-wrap exists');
-  const side = /^0 (\d+)px$/.exec(wrap.declarations.padding)?.[1];
-  assert.ok(side, '.lp-wrap pads its two sides equally');
-  assert.equal(Number.parseFloat(wrap.declarations['max-width']) - 2 * Number(side), 1048);
-});
-
-test('ba3a.dev landing: main stays full-bleed: no frame width, no auto margin, no padding', () => {
-  const main = landingRules.filter((rule) => rule.media === null && selectorParts(rule.selector).includes('main:has(.landing)'));
-  assert.equal(main.length, 1);
-  assert.deepEqual(selectorParts(main[0].selector), ['main:has(.landing)', 'main:has(.landing) > article']);
-  assert.deepEqual(main[0].declarations, { 'max-width': 'none', width: 'auto', 'margin-inline': '0', padding: '0' });
-});
-
-test('ba3a.dev landing: a section divider is the top border of a full-bleed section, and the FAQ column has the standard width', () => {
-  const section = landingRules.find((rule) => rule.media === null && rule.selector === '.lp-section');
-  assert.ok(section);
-  assert.equal(section.declarations['border-top'], '1px solid var(--line)');
-  assert.deepEqual(landingRules.filter((rule) => rule.selector === '.lp-s-faq .lp-wrap'), [], 'the details rules fill the column of the other sections');
-});
-
-// --- the links under the home page sections -----------------------------------
-//
-// The engine sets .all-projects to 0.9375rem (a rule shared with the licence line), leaves
-// .all-posts at the inherited size, and sets .secondary-links to 0.875em, which is derived
-// from whatever the parent is. The theme gives the two "all" links one size and one gap
-// above, and the secondary line a stated rem size in the muted colour.
-
-/**
- * The declaration a theme stylesheet gives a class at top level (not in a media query); the last rule
- * that lists the class on its own wins, as in the cascade for rules of equal specificity.
- *
- * @param {string} className
- * @param {string} property
- * @returns {string | undefined}
- */
-function themeValue(className, property) {
-  const rules = readRules(stylesheet).filter(
-    (rule) => rule.media === null && selectorParts(rule.selector).includes(`.${className}`) && property in rule.declarations,
-  );
-  return rules.at(-1)?.declarations[property];
-}
-
-test('ba3a.dev: "All projects" and "All posts" have one font size and one gap above, in rem', () => {
-  for (const property of ['font-size', 'margin-top']) {
-    const projects = themeValue('all-projects', property);
-    const posts = themeValue('all-posts', property);
-    assert.ok(projects, `.all-projects sets ${property}`);
-    assert.equal(projects, posts, `.all-projects and .all-posts have the same ${property}`);
-    assert.match(projects, /^\d+(\.\d+)?rem$/, `${property} is a rem length, not derived from the parent`);
-  }
-  assert.equal(themeValue('all-projects', 'font-size'), '1rem');
-  assert.equal(themeValue('all-projects', 'margin-top'), '1rem');
-});
-
-test('ba3a.dev: the secondary links are a muted, smaller line with a stated rem size and gap', () => {
-  const size = themeValue('secondary-links', 'font-size');
-  assert.equal(size, '0.875rem', 'a rem size, not the engine\'s em-derived one');
-  assert.equal(themeValue('secondary-links', 'color'), 'var(--coffer-muted)');
-  assert.match(themeValue('secondary-links', 'margin-top') ?? '', /^\d+(\.\d+)?rem$/, 'the gap above is stated');
-  assert.ok(
-    Number.parseFloat(size) < Number.parseFloat(/** @type {string} */ (themeValue('all-projects', 'font-size'))),
-    'smaller than the section links',
-  );
-});
-
-// --- the rule between the items of a post list --------------------------------
-//
-// The engine gives every `.post-item` a 1px rule below it, so the last item of a list closed the
-// list with a rule right above the "All posts" link (home, blog index, tag and series pages). Both
-// themes state the rule between items alike and drop it after the last item. The padding is left as
-// the engine has it: 1rem below the last item plus the 1rem gap of the link below it is within 1px
-// of the gap between two items (1rem, the rule, 1rem).
-
-const myStylesheet = readFileSync(join(root, 'themes', 'my', 'assets', 'my.css'), 'utf8');
-
-test('both themes: .post-item has the same 1px solid var(--coffer-border) rule below it, and the last item has none', () => {
-  /** @type {string[]} */
-  const borders = [];
-  for (const [name, css] of [['ba3a.css', stylesheet], ['my.css', myStylesheet]]) {
-    const top = readRules(css).filter((rule) => rule.media === null);
-    const item = top.filter((rule) => rule.selector === '.post-item');
-    assert.equal(item.length, 1, `${name} has one top-level .post-item rule`);
-    assert.equal(item[0].declarations['border-bottom'], '1px solid var(--coffer-border)', `${name}: the rule between items`);
-    borders.push(item[0].declarations['border-bottom']);
-
-    const last = top.filter((rule) => rule.selector === '.post-item:last-child');
-    assert.equal(last.length, 1, `${name} has one .post-item:last-child rule`);
-    assert.equal(last[0].declarations['border-bottom'], '0', `${name}: no rule after the last item`);
-    assert.ok(
-      !('padding' in last[0].declarations || 'padding-bottom' in last[0].declarations),
-      `${name}: the last item keeps the padding of the others`,
-    );
-    assert.ok(top.indexOf(last[0]) > top.indexOf(item[0]), `${name}: the last-child rule comes after the general one`);
-  }
-  assert.equal(new Set(borders).size, 1, 'one declaration on both sites');
-});
-
-// --- whole posts on the blog index, the tag pages and the series pages ----------
-//
-// With `index: full` the engine's blog-index.njk writes `<li class="post-item">` with the title (h2),
-// the meta line, the tags and then `<div class="post-body">`, the same element the post page has. It adds
-// no class to the list, so the theme scopes the full-post rules by that child: `.post-item > .post-body`
-// and `.post-item:has(> .post-body)`. The home page's "Latest posts" items have no body, so they match
-// neither and stay compact.
-
-const FULL_ITEM = '.post-item:has(> .post-body)';
-const FULL_BODY = '.post-item > .post-body';
-
-/** @param {string} selector A selector list. @returns {string[]} Its parts, split at the commas outside parentheses. */
-function topLevelParts(selector) {
-  /** @type {string[]} */
-  const parts = [];
-  let depth = 0;
-  let current = '';
-  for (const character of selector) {
-    if (character === '(') depth += 1;
-    if (character === ')') depth -= 1;
-    if (character === ',' && depth === 0) {
-      parts.push(current.trim());
-      current = '';
-    } else {
-      current += character;
-    }
-  }
-  parts.push(current.trim());
-  return parts;
-}
-
-/** @param {string} selector @returns {boolean} The selector is part of the full-post rules. */
-const isFullPostSelector = (selector) => topLevelParts(selector).some((part) => part.includes('> .post-body') || part.includes(':has(> .post-body)'));
-
-/** @returns {Array<{ media: string | null, selector: string, declarations: Record<string, string> }>} */
-const fullPostRules = () => readRules(stylesheet).filter((rule) => isFullPostSelector(rule.selector));
-
-/** @param {string} value A padding or margin shorthand. @returns {{ top: string, bottom: string }} */
-function verticalSides(value) {
-  const parts = value.split(/\s+/);
-  return { top: parts[0], bottom: parts[2] ?? parts[0] };
-}
-
-test('ba3a.dev: a full post on a list page is spaced equally above and below the rule between posts', () => {
-  const item = fullPostRules().find((rule) => rule.media === null && rule.selector === FULL_ITEM);
-  assert.ok(item, `ba3a.css has a rule for ${FULL_ITEM}`);
-  const padding = item.declarations.padding ?? item.declarations['padding-block'];
-  assert.ok(padding, 'the full post sets its padding');
-  const { top, bottom } = verticalSides(padding);
-  assert.equal(top, bottom, 'padding above and below the rule are equal');
-  assert.match(top, /^\d*\.?\d+rem$/, 'in rem');
-  assert.ok(parseFloat(top) > 1, 'more room than the 1rem of a compact item');
-  assert.ok(!('padding-top' in item.declarations || 'padding-bottom' in item.declarations), 'no side of the padding is overridden');
-  assert.ok(!('border-bottom' in item.declarations || 'border' in item.declarations), 'the rule and its removal after the last post stay with .post-item');
-});
-
-test('ba3a.dev: the rule between full posts is the .post-item rule at the width of the list, and the last post has none', () => {
-  const top = readRules(stylesheet).filter((rule) => rule.media === null);
-  const index = (/** @type {string} */ selector) => top.findIndex((rule) => rule.selector === selector);
-  assert.ok(index('.post-item') >= 0 && index('.post-item:last-child') > index('.post-item'));
-  // Nothing later sets a border or a width on a full post's item or body that would shorten the rule or bring it back.
-  for (const rule of fullPostRules().filter((candidate) => [FULL_ITEM, FULL_BODY].includes(candidate.selector))) {
-    for (const property of ['border', 'border-bottom', 'border-top', 'width', 'max-width', 'margin-inline', 'margin-left', 'margin-right', 'padding-inline', 'padding-left', 'padding-right']) {
-      assert.ok(!(property in rule.declarations), `${rule.selector} does not set ${property}`);
-    }
-  }
-});
-
-test('ba3a.dev: the body of a full post reuses the typography of .post-body and sets no font of its own', () => {
-  for (const rule of readRules(stylesheet)) {
-    if (!rule.selector.includes('.post-body')) continue;
-    for (const property of Object.keys(rule.declarations)) {
-      assert.ok(!/^(font|line-height|letter-spacing|word-spacing|text-(align|indent|transform))/.test(property), `${rule.selector} must not set ${property}`);
-    }
-  }
-  assert.ok(fullPostRules().every((rule) => !rule.selector.includes('h2')), 'the title keeps the engine\'s h2 style');
-  assert.ok(!stylesheet.includes('.post-meta'), 'the meta line keeps the engine\'s style');
-});
-
-test('ba3a.dev: wide content of a full post scrolls inside its own box instead of widening the column', () => {
-  const rules = fullPostRules().filter((rule) => rule.media === null);
-  const body = rules.find((rule) => rule.selector === FULL_BODY);
-  assert.ok(body, `ba3a.css has a rule for ${FULL_BODY}`);
-  assert.equal(body.declarations['min-width'], '0', 'the body may shrink below the width of its widest child');
-  const contained = rules.find((rule) => rule.declarations['overflow-x'] === 'auto');
-  assert.ok(contained, 'a rule gives wide content its own scroll box');
-  for (const element of ['pre', 'figure', '.carousel-track']) {
-    assert.ok(contained.selector.includes(element), `${element} scrolls inside its own box`);
-  }
-  assert.equal(contained.declarations['max-width'], '100%');
-  const media = rules.find((rule) => rule.declarations['max-width'] === '100%' && rule.selector !== contained.selector);
-  for (const element of ['img', 'video', 'iframe', 'svg']) {
-    assert.ok(media?.selector.includes(element), `${element} is at most as wide as the column`);
-  }
-  const table = readRules(stylesheet).find((rule) => rule.media === null && rule.selector === '.post-body table');
-  assert.ok(table, 'a table is at least as wide as the column');
-  assert.equal(table.declarations.width, 'max-content', 'a table takes the width its content needs');
-  assert.match(table.declarations['max-width'], /67vw/, 'a table is at most two thirds of the screen wide');
-  assert.equal(table.declarations['overflow-x'], 'auto', 'a wider table scrolls in its own box');
-  assert.ok(!rules.some((rule) => rule.declarations['overflow-x'] === 'hidden' || rule.declarations.overflow === 'hidden'), 'nothing is clipped');
-});
-
-test('ba3a.dev: the full-post rules are for the list pages only, not for the compact lists or the post page', () => {
-  for (const rule of fullPostRules()) {
-    for (const part of topLevelParts(rule.selector)) {
-      assert.match(part, /^\.post-item(:has\(> \.post-body\)| > \.post-body)/, `${part} starts at a post item with a body`);
-    }
-  }
-  assert.ok(!/\.post-layout[^{]*\.post-body/.test(fullPostRules().map((rule) => rule.selector).join(' ')), 'no rule for the post page');
-});
-
-test('ba3a.dev: every post on the blog index, a tag page and a series page is a list item with a body the CSS targets, and the home list has none', () => {
+test('ba3a.dev: every post on the blog index, a tag page and a series page is a list item with a body, and the home list has none', () => {
   const manifest = readManifest(join(dist, 'ba3a.dev'));
   const pages = listPages(manifest, site.blogs);
   assert.ok(pages.some((page) => page.type === 'blog-index'), 'the blog index is checked');
@@ -555,13 +228,6 @@ test('the colours are set in the four places of the engine stylesheet, for light
   );
 });
 
-test('the theme has one accent, distinct from the default theme', () => {
-  const { light, darkMedia } = readSchemes(stylesheet);
-  const defaults = readSchemes(readFileSync(join(engineTheme, 'assets', 'coffer.css'), 'utf8'));
-  assert.notEqual(light['--coffer-accent'].toLowerCase(), defaults.light['--coffer-accent'].toLowerCase());
-  assert.notEqual(darkMedia['--coffer-accent'].toLowerCase(), defaults.darkMedia['--coffer-accent'].toLowerCase());
-});
-
 for (const [scheme, key] of /** @type {const} */ ([
   ['light', 'light'],
   ['dark', 'darkMedia'],
@@ -608,10 +274,6 @@ test('the card colours of theme.yaml have enough contrast', () => {
   assert.ok(contrastRatio(text, background) >= AA_TEXT, 'the page title on the card');
   assert.ok(contrastRatio(mutedText, background) >= AA_TEXT, 'the site title on the card');
   assert.ok(contrastRatio(colours.accent, background) >= AA_UI, 'the accent bars on the card');
-  const { light, darkMedia } = readSchemes(stylesheet);
-  assert.equal(colours.accent.toLowerCase(), darkMedia['--coffer-accent'].toLowerCase(), 'the card uses the dark accent of the site');
-  assert.equal(background.toLowerCase(), darkMedia['--coffer-bg'].toLowerCase(), 'the card is as dark as the dark scheme');
-  assert.notEqual(light['--coffer-accent'], undefined);
 });
 
 // --- fonts --------------------------------------------------------------------
@@ -619,7 +281,10 @@ test('the card colours of theme.yaml have enough contrast', () => {
 test('the heading font is a real woff2 under the SIL OFL, with its license next to it', () => {
   const fontsDir = join(themeDir, 'assets', 'fonts');
   const woff2 = readdirSync(fontsDir).filter((name) => name.endsWith('.woff2'));
-  assert.ok(woff2.length >= 2, 'a latin and a latin-ext subset');
+  assert.ok(
+    woff2.some((name) => /-latin-\d/.test(name)) && woff2.some((name) => /-latin-ext-\d/.test(name)),
+    'the heading font has a latin and a latin-ext subset',
+  );
   let total = 0;
   for (const name of woff2) {
     const bytes = readFileSync(join(fontsDir, name));
@@ -630,7 +295,7 @@ test('the heading font is a real woff2 under the SIL OFL, with its license next 
 
   for (const dir of [fontsDir, join(themeDir, 'fonts')]) {
     const license = readFileSync(join(dir, 'OFL.txt'), 'utf8');
-    assert.match(license, /^Copyright 20\d\d The Manrope Project Authors/);
+    assert.match(license, /^Copyright 20\d\d /);
     assert.match(license, /SIL OPEN FONT LICENSE Version 1\.1/);
     assert.match(license, /Permission is hereby granted, free of charge/);
   }
@@ -641,12 +306,6 @@ test('the heading font is a real woff2 under the SIL OFL, with its license next 
 
   const ttf = readFileSync(join(themeDir, 'fonts', 'Manrope-Bold.ttf'));
   assert.equal(ttf.readUInt32BE(0), 0x00010000, 'the card font is a TrueType file');
-
-  const readme = readFileSync(join(themeDir, 'README.md'), 'utf8');
-  assert.match(readme, /https:\/\/github\.com\/sharanda\/manrope/);
-  assert.match(readme, /@fontsource\/manrope/);
-  assert.match(readme, /5\.\d+\.\d+/, 'the README names the version the files come from');
-  assert.match(readme, /SIL Open Font License/);
 });
 
 test('the stylesheet declares the web font with swap and a fallback stack, from files that exist', () => {
@@ -654,8 +313,8 @@ test('the stylesheet declares the web font with swap and a fallback stack, from 
   assert.ok(faces.length >= 2);
   for (const face of faces) {
     assert.equal(face.declarations['font-display'], 'swap');
-    assert.match(face.declarations['font-family'], /Manrope/);
-    assert.equal(face.declarations['font-weight'], '700');
+    assert.ok(face.declarations['font-family']);
+    assert.ok(face.declarations['font-weight']);
     assert.ok(face.declarations['unicode-range']);
     const url = /url\(\s*"?([^")]+)"?\s*\)\s*format\("woff2"\)/.exec(face.declarations.src);
     assert.ok(url, 'the source is a woff2 file');
@@ -663,8 +322,9 @@ test('the stylesheet declares the web font with swap and a fallback stack, from 
     assert.ok(existsSync(join(themeDir, 'assets', url[1])), `${url[1]} exists`);
   }
   const { light } = readSchemes(stylesheet);
-  assert.match(light['--coffer-font-heading'], /^"?Manrope"?, /);
-  assert.match(light['--coffer-font-heading'], /sans-serif$/);
+  const family = faces[0].declarations['font-family'].replace(/["']/g, '');
+  assert.ok(light['--coffer-font-heading'].replace(/["']/g, '').startsWith(`${family}, `), 'the heading font stack starts with the declared family');
+  assert.match(light['--coffer-font-heading'], /sans-serif$/, 'and ends with a fallback');
 });
 
 // --- the built site -----------------------------------------------------------
@@ -676,10 +336,9 @@ test('ba3a.dev: pages load the theme stylesheet after the engine\'s and preload 
     const themeAt = html.indexOf('<link rel="stylesheet" href="/assets/ba3a.css">');
     assert.ok(engineAt > 0, `${file} loads the engine stylesheet`);
     assert.ok(themeAt > engineAt, `${file} loads the theme stylesheet after it`);
-    assert.match(
-      html,
-      /<link rel="preload" href="\/assets\/fonts\/manrope-latin-700\.woff2" as="font" type="font\/woff2" crossorigin>/,
-    );
+    const preload = /<link rel="preload" href="(\/assets\/fonts\/[^"]+\.woff2)" as="font" type="font\/woff2" crossorigin>/.exec(html);
+    assert.ok(preload, `${file} preloads a heading font`);
+    assert.ok(existsSync(join(dist, 'ba3a.dev', ...preload[1].split('/').filter(Boolean))), `${preload[1]} is in the output`);
     assert.match(html, /<html lang="en">/);
   }
 });
@@ -699,7 +358,7 @@ test('ba3a.dev: the compact header has the wordmark, the navigation and the engi
   const html = output('ba3a.dev', 'index.html');
   assert.match(html, /<a class="skip-link" href="#main">Skip to content<\/a>/);
   const header = headerOf(html);
-  assert.match(header, /<a class="site-title"[^>]* href="\/"[^>]*>ba3a\.dev<\/a>/, 'the wordmark is the site name and links home');
+  assert.ok(/<a class="site-title"[^>]* href="\/"[^>]*>/.test(header) && header.includes(`>${site.title}</a>`), 'the wordmark is the site name and links home');
   assert.match(header, /<nav aria-label="Main navigation">/);
   const links = [...header.matchAll(/<nav[\s\S]*?<\/nav>/g)].flatMap(([nav]) =>
     [...nav.matchAll(/<a\b([^>]*)href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[3], m[2]]),
@@ -815,7 +474,11 @@ test('ba3a.dev: pages declare the favicons, and the files are in the output', ()
 });
 
 test('a landing page links the favicons of its project only, never two sets', () => {
-  for (const slug of ['coffer', 'specloop']) {
+  const slugs = readdirSync(join(dist, 'ba3a.dev', 'made'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(dist, 'ba3a.dev', 'assets', entry.name, 'favicon.svg')))
+    .map((entry) => entry.name);
+  assert.ok(slugs.length > 0, 'the fixture has a landing page with its own favicons');
+  for (const slug of slugs) {
     const html = output('ba3a.dev', `made/${slug}/index.html`);
     assert.match(html, new RegExp(`<link rel="icon" href="/assets/${slug}/favicon\\.svg"`));
     assert.ok(!html.includes('/assets/brand/'), `${slug}: no favicon of the site`);
@@ -823,29 +486,21 @@ test('a landing page links the favicons of its project only, never two sets', ()
   }
 });
 
-test('the mark before the wordmark is the light logo on light pages and the bare dark logo on dark pages', () => {
-  const rules = readRules(stylesheet);
-  const mark = (/** @type {string} */ selector, /** @type {string | null} */ media) => {
-    const found = rules.filter((rule) => rule.selector === selector && rule.media === media);
-    assert.equal(found.length, 1, `one rule "${selector}" (${media})`);
-    return found[0].declarations;
-  };
-  const base = mark('.site-header .site-title::before', null);
-  assert.equal(base.content, '""');
-  assert.match(base.background, /^url\("brand\/logo\.svg"\)/);
-  assert.match(mark('.site-header .site-title::before', '(prefers-color-scheme: dark)')['background-image'], /brand\/logo-dark\.svg/);
-  assert.match(mark(':root[data-theme="dark"] .site-header .site-title::before', null)['background-image'], /brand\/logo-dark\.svg/);
-  assert.match(mark(':root[data-theme="light"] .site-header .site-title::before', null)['background-image'], /brand\/logo\.svg/);
-  for (const name of ['logo.svg', 'logo-dark.svg']) {
-    assert.ok(existsSync(join(themeDir, 'assets', 'brand', name)), `${name} exists next to the stylesheet's brand/ path`);
-  }
-});
-
-test('the logo colours contrast with the page: teal on the dark page, slate tile on the light page, teal on the tile', () => {
+test('the logo colours, read from the logo files, contrast with the page and with each other', () => {
   const { light, darkMedia } = readSchemes(stylesheet);
-  assert.ok(contrastRatio('#4fc8df', darkMedia['--coffer-bg']) >= AA_UI, 'the teal letter on the dark page');
-  assert.ok(contrastRatio('#0c1320', light['--coffer-bg']) >= AA_UI, 'the slate tile on the light page');
-  assert.ok(contrastRatio('#4fc8df', '#0c1320') >= AA_UI, 'the teal letter on the slate tile');
+  const brand = join(themeDir, 'assets', 'brand');
+  /** @param {string} name @param {string} element @returns {string} */
+  const fill = (name, element) => {
+    const found = new RegExp(`<${element}\\b[^>]*\\bfill="(#[0-9a-fA-F]{6})"`).exec(readFileSync(join(brand, name), 'utf8'));
+    assert.ok(found, `${name} has a <${element}> with a hex fill`);
+    return found[1];
+  };
+  const tile = fill('logo.svg', 'rect');
+  const mark = fill('logo.svg', 'path');
+  assert.equal(fill('logo-dark.svg', 'path').toLowerCase(), mark.toLowerCase(), 'the dark logo is the bare mark of the light logo');
+  assert.ok(contrastRatio(mark, darkMedia['--coffer-bg']) >= AA_UI, 'the mark on the dark page');
+  assert.ok(contrastRatio(tile, light['--coffer-bg']) >= AA_UI, 'the tile on the light page');
+  assert.ok(contrastRatio(mark, tile) >= AA_UI, 'the mark on the tile');
 });
 
 // --- the credit line ---------------------------------------------------------

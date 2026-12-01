@@ -144,6 +144,17 @@ function checkWide(body, width) {
       problems.push(...checkWithinColumn({ label, box: item.box, column: body.column, scrollWidth: item.scrollWidth, clientWidth: item.clientWidth, overflowX: item.overflowX }));
       continue;
     }
+    // A table whose content is wider than the column, on a screen where two thirds of the width is more than the
+    // column, grows past the column and is centred on it.
+    if (item.isTable && item.scrollWidth > columnWidth + EDGE_TOLERANCE && width * 0.67 > columnWidth + EDGE_TOLERANCE) {
+      if (!(boxWidth > columnWidth + EDGE_TOLERANCE)) {
+        problems.push({ check: 'table-grows', detail: `${label} is ${boxWidth} wide, its content ${item.scrollWidth} is wider than the column ${columnWidth}, so it may grow beyond it` });
+      }
+      const offset = (item.box.left + item.box.right) / 2 - (body.column.left + body.column.right) / 2;
+      if (Math.abs(offset) > EDGE_TOLERANCE) {
+        problems.push({ check: 'table-centred', detail: `${label} is centred ${offset} from the centre of the column` });
+      }
+    }
     if (item.scrollWidth > item.clientWidth + EDGE_TOLERANCE && item.overflowX !== 'auto' && item.overflowX !== 'scroll') {
       problems.push({ check: 'inner-scroll', detail: `${label} content ${item.scrollWidth} is wider than the box ${item.clientWidth} and overflow-x is ${item.overflowX}` });
     }
@@ -296,7 +307,7 @@ async function problemsOf(site, width, scheme) {
   for (const link of secondary) {
     if (link.color !== mutedColor) lines.push(formatFailure({ site: site.id, page: link.url, width, scheme, check: 'secondary-link', detail: `${link.label} colour ${link.color} is not the muted colour ${mutedColor}` }));
     if (section.length > 0 && !(link.fontSize < section[0].fontSize)) lines.push(formatFailure({ site: site.id, page: link.url, width, scheme, check: 'secondary-link', detail: `${link.label} font size ${link.fontSize} is not smaller than ${section[0].fontSize}` }));
-    if (!(link.gapAbove !== null && link.gapAbove > 0)) lines.push(formatFailure({ site: site.id, page: link.url, width, scheme, check: 'secondary-link', detail: `${link.label} has no gap above` }));
+    if (!(link.gapAbove !== null && (section.length === 0 || section[0].gapAbove === null || link.gapAbove >= section[0].gapAbove + 1))) lines.push(formatFailure({ site: site.id, page: link.url, width, scheme, check: 'secondary-link', detail: `${link.label} has no larger gap above than the section links` }));
   }
 
   // The header mark and the page colours follow the system scheme and data-theme.
@@ -325,4 +336,30 @@ describe('theme layout on the fixture site', () => {
       }
     }
   }
+});
+
+describe('print layout of the ba3a theme', () => {
+  test('print drops the page frame: header, main and footer take the whole page width', async () => {
+    const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => basename(candidate.theme) === 'ba3a'));
+    const base = /** @type {{ url: string }} */ (servers.get(site.id)).url;
+    const context = await /** @type {import('playwright-core').Browser} */ (browser).newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(new URL('/', base).href, { waitUntil: 'load' });
+      const screenMain = await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width);
+      await page.emulateMedia({ media: 'print' });
+      const widths = await page.evaluate(() => ({
+        page: document.documentElement.clientWidth,
+        header: /** @type {HTMLElement} */ (document.querySelector('.site-header')).getBoundingClientRect().width,
+        main: /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width,
+        footer: /** @type {HTMLElement} */ (document.querySelector('.site-footer')).getBoundingClientRect().width,
+      }));
+      assert.ok(screenMain < widths.page - 100, `on screen the frame is narrower than the page (${screenMain} of ${widths.page})`);
+      for (const name of /** @type {const} */ (['header', 'main', 'footer'])) {
+        assert.ok(closeTo(widths[name], widths.page), `print: the ${name} is ${widths[name]} wide, the page ${widths.page}`);
+      }
+    } finally {
+      await context.close();
+    }
+  });
 });
