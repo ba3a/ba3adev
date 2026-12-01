@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { loadConfig } from 'coffer';
 
-import { contrastRatio, readRules, readSchemes } from './lib/wcag.mjs';
+import { contrastRatio, readSchemes } from './lib/wcag.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
@@ -315,13 +315,3 @@ for (const { slug, fields } of games) {
     });
   }
 }
-
-// --- the stylesheet -----------------------------------------------------------
-
-// Step 17 replaces this test with a check in a browser.
-test('the theme turns off synthetic bold on the game page, which has one font face', () => {
-  const rule = readRules(stylesheet).find((candidate) => candidate.selector.includes('.game-page h1'));
-  assert.ok(rule, 'the stylesheet has a rule for the game page headings');
-  assert.equal(rule.declarations['font-synthesis-weight'], 'none');
-  assert.ok(rule.selector.includes('.game-page .game-button'));
-});

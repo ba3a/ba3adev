@@ -377,59 +377,8 @@ test('the stylesheet loads nothing from another host', () => {
   assert.doesNotMatch(css, /@font-face[^}]*url\(\s*["']?(?:https?:)?\/\//);
 });
 
-// --- the widths ----------------------------------------------------------------
-//
-// Every rule inside a section sits in the column of .lp-wrap, which is also the frame
-// of the header and footer (ba3a-theme.test.mjs). Only the dividers between sections
-// are full-bleed.
-
-test('the FAQ column has the standard width, and only the answer text is capped at a reading width', () => {
-  const rules = readRules(css);
-  const wrapWidth = Number.parseFloat(/** @type {{ declarations: Record<string, string> }} */ (rules.find((rule) => rule.media === null && rule.selector === '.lp-wrap')).declarations['max-width']);
-  // No section narrows its .lp-wrap below the standard width (the cards, the visuals and the answers are capped by their own rules).
-  for (const rule of rules.filter((candidate) => selectorParts(candidate.selector).some((part) => /\.lp-wrap$/.test(part) && part !== '.lp-wrap'))) {
-    if (!('max-width' in rule.declarations)) continue;
-    assert.ok(Number.parseFloat(rule.declarations['max-width']) >= wrapWidth, `${rule.selector} is not narrower than .lp-wrap (${wrapWidth}px)`);
-  }
-  assert.deepEqual(rules.filter((rule) => rule.selector === '.lp-s-faq .lp-wrap'), []);
-  const answer = rules.find((rule) => rule.media === null && rule.selector === '.lp-answer p');
-  assert.ok(answer, 'the answers have a rule');
-  assert.equal(answer.declarations['max-width'], '780px');
-  assert.ok(Number.parseFloat(answer.declarations['max-width']) <= 780);
-  // The question rows fill the column: the details are not capped.
-  assert.ok(rules.every((rule) => !/^\.lp-s-faq details\b/.test(rule.selector) || !('max-width' in rule.declarations)));
-});
-
-test('the closing line of the final call to action is styled without the <hr>', () => {
-  const rules = readRules(css);
-  assert.deepEqual(rules.filter((rule) => /hr\b/.test(rule.selector)), [], 'no rule styles an <hr> any more');
-  const closing = rules.find((rule) => rule.media === null && rule.selector === '.lp-s-final-cta .lp-wrap > p:last-child');
-  assert.ok(closing, 'the closing paragraph is the last child of the section');
-  assert.equal(closing.declarations.margin, '56px 0 0');
-});
-
-test('the comparison table is two tables (head and body) with fixed columns of the same widths, so they line up', () => {
-  const all = readRules(css).filter((rule) => rule.media === null);
-  /** @param {string} part @returns {Record<string, string>} The declarations of the rules whose selector list holds `part`. */
-  const declared = (part) => Object.assign({}, ...all.filter((rule) => selectorParts(rule.selector).includes(part)).map((rule) => rule.declarations));
-  for (const part of ['.lp-s-compare thead', '.lp-s-compare tbody']) {
-    assert.equal(declared(part)['table-layout'], 'fixed', `${part} has fixed columns`);
-    assert.equal(declared(part).display, 'table', `${part} is laid out on its own`);
-  }
-  // Each column has one width for the head cell and the body cell.
-  for (const column of [':first-child', ':nth-child(2)', ':nth-child(3)']) {
-    const head = declared(`.lp-s-compare th${column}`).width;
-    assert.match(head ?? '', /^\d+%$/, `the head cell of column ${column} has a percentage width`);
-    assert.equal(declared(`.lp-s-compare td${column}`).width, head, `the body cell of column ${column} is as wide as its head cell`);
-  }
-  const total = [':first-child', ':nth-child(2)', ':nth-child(3)'].reduce((sum, column) => sum + Number.parseFloat(declared(`.lp-s-compare th${column}`).width), 0);
-  assert.equal(total, 100, 'the three columns add up to the whole table');
-});
-
-/** @param {string} selectors @returns {string[]} */
-function selectorParts(selectors) {
-  return selectors.split(',').map((part) => part.trim());
-}
+// The widths of the landing page (the FAQ column, the full-bleed dividers, the columns of the
+// comparison table) are measured in a browser: scripts/layout-test/pages.test.mjs.
 
 // --- contrast ------------------------------------------------------------------
 
