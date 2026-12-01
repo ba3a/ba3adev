@@ -1,7 +1,7 @@
-// Removes the output of the previous `npm run test:sites`, so that a stale file
-// can never hide a problem in the next build. The paths are fixed and the script
-// takes no arguments. On Windows an indexer or antivirus can hold a file for a
-// moment, so a failed removal is retried.
+// Removes the output of the previous `npm run test:sites` or `check:real`, so
+// that a stale file can never hide a problem in the next build. The paths are
+// fixed and the script takes no arguments. On Windows an indexer or antivirus can
+// hold a file for a moment, so a failed removal is retried.
 //
 // The stored results of the reference generators (`.cache/reference`) and the
 // clones of the docs sources (`.cache/repos`) are kept. coffer keys a stored

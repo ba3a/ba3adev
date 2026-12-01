@@ -11,8 +11,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readFrontMatter, resolveAccent } from './lib/landing-palette.mjs';
-import { contrastRatio, readRules } from './lib/wcag.mjs';
+import { contrastFailures, readFrontMatter, resolveAccent } from './lib/landing-palette.mjs';
+import { readRules } from './lib/wcag.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const dist = join(root, '.cache', 'test-dist', 'ba3a.dev');
@@ -203,18 +203,6 @@ test('the gold is the one of the logo', () => {
 
 for (const [scheme, t] of /** @type {const} */ ([['light', light], ['dark', dark]])) {
   test(`${scheme}: every text colour of the gold palette has AA contrast on the surfaces it is used on`, () => {
-    /** @type {Array<[string, string, string, number]>} text, background, what, minimum */
-    const pairs = [
-      [t['--fg'], t['--accent-soft'], 'text in the callout', 4.5],
-      [t['--accent-text'], t['--bg'], 'accent text (links, eyebrows)', 4.5],
-      [t['--accent-text'], t['--bg-alt'], 'accent text on the alternating background', 4.5],
-      [t['--on-accent'], t['--accent'], 'text on the primary button', 4.5],
-      [t['--accent'], t['--bg'], 'large accent text (the headline, the numbers)', 3],
-      [t['--accent'], t['--bg-alt'], 'large accent text on the alternating background', 3],
-      [t['--term-accent'], t['--term-bg'], 'terminal prompts', 4.5],
-    ];
-    for (const [text, background, what, minimum] of pairs) {
-      assert.ok(contrastRatio(text, background) >= minimum, `${scheme}: ${what}: ${text} on ${background} is ${contrastRatio(text, background).toFixed(2)}:1, wanted ${minimum}`);
-    }
+    assert.deepEqual(contrastFailures(t), [], scheme);
   });
 }

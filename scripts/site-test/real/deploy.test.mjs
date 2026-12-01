@@ -1,7 +1,7 @@
-// Assertions about the deployment of the two sites. `npm run test:sites` builds the sites into
+// Assertions about the deployment of the real sites. `npm run check:real` builds the sites into
 // `.cache/test-dist` first. The tests run the smoke test of the deploy workflow against that
-// output, served on the loopback interface by `coffer serve` (which answers the way Cloudflare
-// Pages does), and check the pieces the workflow adds to the output. Nothing here uses the
+// output, served on the loopback interface by the engine's server (which answers the way
+// Cloudflare Pages does), and check the pieces the workflow adds to the output. These tests use no
 // network beyond the loopback interface, and nothing is deployed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,19 +10,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadConfig, startServer } from 'coffer';
+import { CONFIG_FILE_NAME, MANIFEST_FILE_NAME, loadConfig, startServer } from 'coffer';
 
-import { prepareDeploy } from '../prepare-deploy.mjs';
-import { SITES, feedIconOf, main, readExpectedBuiltAt } from '../smoke-test.mjs';
+import { prepareDeploy } from '../../prepare-deploy.mjs';
+import { SITES, feedIconOf, main, readExpectedBuiltAt } from '../../smoke-test.mjs';
 
-const root = fileURLToPath(new URL('../..', import.meta.url));
+const root = fileURLToPath(new URL('../../..', import.meta.url));
 const dist = join(root, '.cache', 'test-dist');
-const config = loadConfig({ configPath: join(root, 'coffer.yaml') });
+const config = loadConfig({ configPath: join(root, CONFIG_FILE_NAME) });
 
 test('the build output has the pages the smoke test looks for, in the right language', () => {
   for (const site of SITES) {
     const directory = join(dist, site.id);
-    assert.ok(existsSync(directory), `${site.id} is built in .cache/test-dist (run "npm run test:sites")`);
+    assert.ok(existsSync(directory), `${site.id} is built in .cache/test-dist (run "npm run check:real")`);
     assert.ok(existsSync(join(directory, ...site.redirect.to.split('/').filter(Boolean), 'index.html')), `${site.redirect.to} exists on ${site.id}`);
     assert.match(readFileSync(join(directory, '404.html'), 'utf8'), new RegExp(`<html lang="${site.lang}"`));
     assert.match(readExpectedBuiltAt(dist, site.id), /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
@@ -94,7 +94,8 @@ test('the built sites answer /favicon.ico and carry an absolute feed icon that i
       assert.match(favicon.headers.get('content-type') ?? '', /^image\//, `${site.id} /favicon.ico is an image`);
       const feed = await (await fetch(`${server.url}${site.feed}`)).text();
       const icon = feedIconOf(feed);
-      assert.equal(icon, `${site.baseUrl}/assets/brand/icon-192.png`, `${site.id} feed icon`);
+      const configured = config.sites.find((candidate) => candidate.id === site.id)?.icon;
+      assert.equal(icon, `${site.baseUrl}/${configured}`, `${site.id} feed icon`);
       const served = await fetch(`${server.url}${new URL(icon).pathname}`);
       assert.equal(served.status, 200, `${site.id} feed icon is served`);
       assert.match(served.headers.get('content-type') ?? '', /^image\//);
@@ -110,7 +111,7 @@ test('the smoke test fails when /favicon.ico is missing or the feed has no absol
   const cases = [
     ['no favicon', (directory) => rmSync(join(directory, 'favicon.ico')), /favicon\.ico answered 404/],
     ['no icon', (directory) => rewriteFeed(directory, site.feed, (feed) => feed.replace(/<icon>[^<]*<\/icon>/, '')), /has no <icon>/],
-    ['relative icon', (directory) => rewriteFeed(directory, site.feed, (feed) => feed.replace(/<icon>https:\/\/ba3a\.dev/, '<icon>')), /is not an absolute URL/],
+    ['relative icon', (directory) => rewriteFeed(directory, site.feed, (feed) => feed.replace(`<icon>${site.baseUrl}`, '<icon>')), /is not an absolute URL/],
   ];
   for (const [name, damage, message] of cases) {
     const copy = mkdtempSync(join(tmpdir(), 'smoke-icons-'));
@@ -163,7 +164,7 @@ test('preparing the output for upload removes the manifest and adds the headers,
     /** @type {string[]} */
     const args = ['--dist', copy, '--allow-insecure-loopback', '--timeout', '0'];
     for (const site of SITES) {
-      assert.equal(existsSync(join(copy, site.id, '.coffer-manifest.json')), false);
+      assert.equal(existsSync(join(copy, site.id, MANIFEST_FILE_NAME)), false);
       assert.ok(existsSync(join(copy, site.id, '_headers')));
       const server = await startServer({ dir: join(copy, site.id), host: '127.0.0.1', port: 0 });
       servers.push(server);
