@@ -6,11 +6,22 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadConfig } from '../../node_modules/coffer/src/config.js';
-import { SITES, describeStatus, feedIconOf, languageOf, main, parseArgs, readExpectedBuiltAt, runSmokeTests } from '../smoke-test.mjs';
+import {
+  SITES,
+  countH1,
+  describeStatus,
+  feedIconOf,
+  languageOf,
+  main,
+  parseArgs,
+  readExpectedBuiltAt,
+  readProjects,
+  runSmokeTests,
+} from '../smoke-test.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -25,12 +36,13 @@ const RU_HOME = '<!doctype html>\n<html lang="ru"><head></head><body>Главн�
  * A fake of one deployed site.
  *
  * @param {import('../smoke-test.mjs').Site} site
- * @param {{ builtAt?: string, home?: () => Response, notFoundBody?: string, notFoundStatus?: number, redirectStatus?: number, redirectTo?: string | null, favicon?: (() => Response) | null, feed?: (() => Response) | null, icon?: string | null, iconPath?: string, iconResponse?: (() => Response) | null }} [options]
+ * @param {{ builtAt?: string, home?: () => Response, notFoundBody?: string, notFoundStatus?: number, redirectStatus?: number, redirectTo?: string | null, favicon?: (() => Response) | null, feed?: (() => Response) | null, icon?: string | null, iconPath?: string, iconResponse?: (() => Response) | null, pages?: Record<string, () => Response> }} [options]
  */
 function fakeSite(site, options = {}) {
   const english = site.lang === 'en';
   return (/** @type {URL} */ url) => {
     const path = url.pathname;
+    if (options.pages && Object.hasOwn(options.pages, path)) return options.pages[path]();
     if (path === '/') {
       return options.home ? options.home() : new Response(english ? EN_HOME : RU_HOME, { status: 200, headers: { 'content-type': 'text/html' } });
     }
@@ -411,19 +423,20 @@ test('main exits 2 for a bad command line or an unbuilt site, 0 for success and 
   assert.match(err.join('\n'), /unknown site nope\.dev/);
 
   await withDist(async (dist) => {
+    const config = writeConfig(dist);
     const good = fakeFetch(allGood());
-    assert.equal(await main(['--dist', dist], io(good.fetch)), 0);
+    assert.equal(await main(['--dist', dist, '--config', config], io(good.fetch)), 0);
     assert.match(out.join('\n'), /all 12 checks passed/);
 
     err.length = 0;
     const handlers = allGood();
     handlers['https://my.ba3a.dev'] = fakeSite(SITES[1], { builtAt: '2020-01-01T00:00:00.000Z' });
     const bad = fakeFetch(handlers);
-    assert.equal(await main(['--dist', dist, '--timeout', '0'], io(bad.fetch)), 1);
+    assert.equal(await main(['--dist', dist, '--config', config, '--timeout', '0'], io(bad.fetch)), 1);
     assert.match(err.join('\n'), /FAIL my\.ba3a\.dev: build-info\.json/);
     assert.match(err.join('\n'), /1 check\(s\) failed/);
 
-    assert.equal(await main(['--dist', join(dist, 'missing')], io(good.fetch)), 2);
+    assert.equal(await main(['--dist', join(dist, 'missing'), '--config', config], io(good.fetch)), 2);
   });
 });
 
@@ -456,4 +469,249 @@ test('the checks work against a real HTTP server on the loopback interface', asy
   } finally {
     await new Promise((done) => server.close(() => done(undefined)));
   }
+});
+
+/** A page with the given number of `h1` elements. @param {number} [headings] @param {string} [extra] */
+function page(headings = 1, extra = '') {
+  const body = `<!doctype html><html lang="en"><body>${'<h1 class="title">Title</h1>'.repeat(headings)}${extra}</body></html>`;
+  return () => new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+}
+
+const missing = () => new Response('missing', { status: 404, headers: { 'content-type': 'text/html' } });
+
+/** Made-up projects of the first site: one with a docs index, one without. */
+const PROJECTS = [
+  { site: 'ba3a.dev', page: '/work/anvil/', docs: '/work/anvil/manual/' },
+  { site: 'ba3a.dev', page: '/work/bellows/', docs: null },
+];
+
+/** Answers of a healthy deployment of {@link PROJECTS}. */
+const projectPages = () => ({ '/work/anvil/': page(), '/work/anvil/manual/': page(), '/work/bellows/': page() });
+
+/** @param {Record<string, () => Response>} pages */
+const withPages = (pages) => ({ ...allGood(), 'https://ba3a.dev': fakeSite(SITES[0], { pages }) });
+
+const SOURCE = 'docs:\n  source: { git: "https://example.test/repo.git", ref: main }\n';
+const GUIDES = `${SOURCE}  guides:\n    - { dir: docs }\n`;
+const REFERENCE = `${SOURCE}  reference: { command: [node, generate.mjs, "{out}"], format: json, output: "{out}/reference.json", title: Reference }\n`;
+
+/**
+ * Adds a project folder to the content folder of the temporary configuration.
+ *
+ * @param {string} folder The folder of the temporary configuration.
+ * @param {string} slug
+ * @param {string} [docs] The `docs` block of project.yaml.
+ */
+function addProject(folder, slug, docs = '') {
+  const project = join(folder, 'content', 'a', 'projects', slug);
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, 'project.yaml'), `name: ${slug}\npitch: Made up.\nkind: tool\nstatus: released\ncard: card.png\nrepo: https://example.test/repo\n${docs}`);
+  writeFileSync(join(project, 'index.md'), 'Text.\n');
+  writeFileSync(join(project, 'card.png'), 'png');
+}
+
+/**
+ * Writes a coffer.yaml with the ids of both sites. The first has a projects folder and URL prefixes
+ * of its own; the second has no projects folder.
+ *
+ * @param {string} folder
+ * @returns {string} The path of the file.
+ */
+function writeConfig(folder) {
+  mkdirSync(join(folder, 'content', 'a', 'projects'), { recursive: true });
+  mkdirSync(join(folder, 'content', 'b'), { recursive: true });
+  const file = join(folder, 'coffer.yaml');
+  writeFileSync(
+    file,
+    `sites:
+  - id: ba3a.dev
+    baseUrl: https://ba3a.dev
+    title: A
+    contentDir: content/a
+    urls: { projects: work, docs: manual }
+    projects: { dir: content/a/projects }
+  - id: my.ba3a.dev
+    baseUrl: https://my.ba3a.dev
+    lang: ru
+    title: B
+    contentDir: content/b
+`,
+  );
+  return file;
+}
+
+/** The ids of both sites. */
+const IDS = SITES.map((site) => site.id);
+
+test('countH1 counts the h1 elements outside comments, scripts and styles', () => {
+  assert.equal(countH1('<h1>a</h1>'), 1);
+  assert.equal(countH1('<H1\nclass="x">a</H1><h1>b</h1>'), 2);
+  assert.equal(countH1('<h2>a</h2><h10>b</h10><h1-x></h1-x>'), 0);
+  assert.equal(countH1('<!-- <h1>a</h1> --><script>"<h1>"</script><style>/* <h1> */</style><h1>b</h1>'), 1);
+  assert.equal(countH1('<script>const open = "<!--";</script><h1>a</h1><!-- end -->'), 1);
+  assert.equal(countH1('<!-- <script> --><h1>a</h1><script></script>'), 1);
+});
+
+test('readProjects lists the project folders of the configuration, with a docs index only for guides or a reference', async () => {
+  await withDist((folder) => {
+    const config = writeConfig(folder);
+    assert.deepEqual(readProjects(config, IDS), []);
+    addProject(folder, 'anvil', GUIDES);
+    addProject(folder, 'bellows');
+    addProject(folder, 'chisel', REFERENCE);
+    addProject(folder, 'drill', SOURCE);
+    assert.deepEqual(readProjects(config, IDS), [
+      { site: 'ba3a.dev', page: '/work/anvil/', docs: '/work/anvil/manual/' },
+      { site: 'ba3a.dev', page: '/work/bellows/', docs: null },
+      { site: 'ba3a.dev', page: '/work/chisel/', docs: '/work/chisel/manual/' },
+      { site: 'ba3a.dev', page: '/work/drill/', docs: null },
+    ]);
+    assert.deepEqual(readProjects(config, ['my.ba3a.dev']), []);
+    assert.throws(() => readProjects(config, ['other.dev']), /has no site other\.dev/);
+  });
+});
+
+test('every project page and docs index is checked on its own site, without following redirects', async () => {
+  const { promise, calls } = run(withPages(projectPages()), { projects: PROJECTS });
+  const outcome = await promise;
+  assert.equal(outcome.ok, true, JSON.stringify(outcome.results));
+  assert.equal(outcome.results.length, 12 + 3);
+  for (const path of Object.keys(projectPages())) {
+    const call = calls.find((candidate) => candidate.url === `https://ba3a.dev${path}`);
+    assert.equal(call?.init?.redirect, 'manual', path);
+  }
+  assert.ok(!calls.some((call) => call.url === 'https://ba3a.dev/work/bellows/manual/'), 'a project without docs gets no docs check');
+  assert.ok(!calls.some((call) => call.url.startsWith('https://my.ba3a.dev/work/')), 'the other site is not asked');
+});
+
+test('a project page must answer 200 and have exactly one h1', async () => {
+  const cases = /** @type {const} */ ([
+    [missing, /GET https:\/\/ba3a\.dev\/work\/bellows\/ answered 404; expected 200/],
+    [() => new Response('', { status: 308, headers: { location: '/elsewhere/' } }), /GET https:\/\/ba3a\.dev\/work\/bellows\/ answered 308; expected 200/],
+    [page(0), /GET https:\/\/ba3a\.dev\/work\/bellows\/ has 0 h1 elements; expected exactly 1/],
+    [page(2), /GET https:\/\/ba3a\.dev\/work\/bellows\/ has 2 h1 elements; expected exactly 1/],
+    [page(0, '<!-- <h1>x</h1> -->'), /has 0 h1 elements/],
+  ]);
+  for (const [answer, message] of cases) {
+    const pages = { ...projectPages(), '/work/bellows/': answer };
+    const outcome = await run(withPages(pages), { projects: PROJECTS, timeoutMs: 0 }).promise;
+    assert.equal(outcome.ok, false);
+    const failures = outcome.results.filter((result) => !result.ok);
+    assert.equal(failures.length, 1, String(message));
+    assert.equal(failures[0].site, 'ba3a.dev');
+    assert.match(failures[0].error ?? '', message);
+  }
+});
+
+test('a missing docs index fails', async () => {
+  const pages = { ...projectPages(), '/work/anvil/manual/': missing };
+  const outcome = await run(withPages(pages), { projects: PROJECTS, timeoutMs: 0 }).promise;
+  const failures = outcome.results.filter((result) => !result.ok);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].error ?? '', /GET https:\/\/ba3a\.dev\/work\/anvil\/manual\/ answered 404; expected 200/);
+});
+
+test('a project page that arrives late is asked again', async () => {
+  let asked = 0;
+  const late = () => (++asked < 3 ? missing() : page()());
+  const { promise, clock } = run(withPages({ ...projectPages(), '/work/bellows/': late }), { projects: PROJECTS, timeoutMs: 300_000 });
+  const outcome = await promise;
+  assert.equal(outcome.ok, true, JSON.stringify(outcome.results));
+  assert.equal(outcome.results.find((result) => result.check.startsWith('/work/bellows/'))?.attempts, 3);
+  assert.deepEqual(clock.pauses, [5000, 10_000]);
+});
+
+test('a project check of a plain-http address is refused', async () => {
+  const sites = [{ ...SITES[0], baseUrl: 'http://ba3a.dev' }];
+  const { promise, calls } = run({}, { sites, projects: PROJECTS, timeoutMs: 0 });
+  const outcome = await promise;
+  assert.equal(outcome.results.length, 6 + 3);
+  assert.ok(outcome.results.every((result) => /not an https:\/\/ address/.test(result.error ?? '')));
+  assert.equal(calls.length, 0);
+});
+
+test('the project checks run concurrently and are reported in the order of the projects', async () => {
+  const projects = Array.from({ length: 5 }, (_, index) => ({ site: 'ba3a.dev', page: `/work/p${index}/`, docs: null }));
+  const site = fakeSite(SITES[0], { pages: Object.fromEntries(projects.map((project) => [project.page, page()])) });
+  let running = 0;
+  let most = 0;
+  const outcome = await runSmokeTests({
+    sites: [SITES[0]],
+    projects,
+    expectedBuiltAt: BUILT_AT,
+    timeoutMs: 0,
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      if (!url.pathname.startsWith('/work/')) return site(url);
+      running += 1;
+      most = Math.max(most, running);
+      // The first project answers last.
+      await new Promise((done) => setTimeout(done, url.pathname === '/work/p0/' ? 40 : 5));
+      running -= 1;
+      return site(url);
+    },
+  });
+  assert.equal(outcome.ok, true, JSON.stringify(outcome.results));
+  assert.equal(most, projects.length);
+  assert.deepEqual(
+    outcome.results.slice(6).map((result) => result.check.split(' ')[0]),
+    projects.map((project) => project.page),
+  );
+});
+
+test('main checks the project folders of the configuration, and a new folder needs no code change', async () => {
+  await withDist(async (dist) => {
+    const config = writeConfig(dist);
+    addProject(dist, 'anvil', GUIDES);
+    const pages = { '/work/anvil/': page(), '/work/anvil/manual/': page() };
+    const check = async () => {
+      /** @type {string[]} */
+      const out = [];
+      /** @type {string[]} */
+      const err = [];
+      const code = await main(['--dist', dist, '--config', config, '--timeout', '0'], {
+        out: (line) => out.push(line),
+        err: (line) => err.push(line),
+        fetch: fakeFetch(withPages(pages)).fetch,
+      });
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    };
+    const before = await check();
+    assert.equal(before.code, 0, before.err);
+    assert.match(before.out, /all 14 checks passed/);
+
+    addProject(dist, 'bellows');
+    const unpublished = await check();
+    assert.equal(unpublished.code, 1);
+    assert.match(unpublished.err, /GET https:\/\/ba3a\.dev\/work\/bellows\/ answered 404/);
+    assert.match(unpublished.err, /1 check\(s\) failed/);
+  });
+});
+
+test('main exits 2, before any request, when the configuration or a project cannot be read', async () => {
+  await withDist(async (dist) => {
+    const config = writeConfig(dist);
+    addProject(dist, 'anvil');
+    writeFileSync(join(dist, 'content', 'a', 'projects', 'anvil', 'project.yaml'), 'name: [');
+    const fake = fakeFetch(allGood());
+    for (const [path, message] of /** @type {const} */ ([
+      [join(dist, 'nope.yaml'), /nope\.yaml: file not found/],
+      [config, /anvil.*project\.yaml/],
+    ])) {
+      /** @type {string[]} */
+      const err = [];
+      assert.equal(await main(['--dist', dist, '--config', path], { out: () => {}, err: (line) => err.push(line), fetch: fake.fetch }), 2);
+      assert.match(err.join('\n'), message);
+    }
+    assert.equal(fake.calls.length, 0);
+  });
+});
+
+test('the configuration is the coffer.yaml of the repository unless --config names another', () => {
+  const byDefault = parseArgs([]);
+  assert.ok(!('error' in byDefault));
+  assert.equal(byDefault.config, join(root, 'coffer.yaml'));
+  const named = parseArgs(['--config', join('other', 'coffer.yaml')]);
+  assert.ok(!('error' in named));
+  assert.equal(named.config, resolve('other', 'coffer.yaml'));
 });

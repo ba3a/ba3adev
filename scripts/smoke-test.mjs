@@ -1,6 +1,6 @@
 // Smoke test of the live sites, run by the deploy workflow after the upload:
 //
-//   node scripts/smoke-test.mjs [--dist <dir>] [--timeout <seconds>] [--site <id>]...
+//   node scripts/smoke-test.mjs [--dist <dir>] [--config <coffer.yaml>] [--timeout <seconds>] [--site <id>]...
 //
 // For each site it checks, over HTTPS:
 //   1. the home page answers 200 directly (no redirect, no downgrade to http);
@@ -15,6 +15,14 @@
 //      the address that is checked (--base), with the path of the URL in the feed, because the
 //      custom domains answer CI runners with 403.
 //
+// For each project of a site, that is each {slug}/project.yaml in the projects folder that the
+// configuration (--config, default the coffer.yaml of this repository) names, it also checks:
+//   7. the project page /{urls.projects}/{slug}/ answers 200 and has exactly one h1;
+//   8. when the project has docs.guides or docs.reference, its docs index
+//      /{urls.projects}/{slug}/{urls.docs}/ answers 200 (coffer publishes none otherwise).
+// The list comes from the content, not from the build output, so a page that the build lost fails
+// the run. The checks of the projects of a site run at the same time.
+//
 // A Cloudflare deployment can take a moment to reach every edge, so each check is repeated, with
 // a growing pause, until it passes or the time given by --timeout (default 300 seconds, for the
 // whole run) is used up; a check that never passes fails the run with the reason of its last
@@ -25,10 +33,13 @@
 // on the zone answers CI runners with 403 on the custom domains. A failing answer is reported with
 // the Cloudflare headers that explain it.
 //
-// Exit codes: 0 all checks passed, 1 a check failed, 2 the script was used wrongly.
+// Exit codes: 0 all checks passed, 1 a check failed, 2 the script was used wrongly or the
+// configuration, a project or the build output cannot be read.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { loadConfig, loadProjects, projectUrl } from 'coffer';
 
 /**
  * What is checked on each site. The lines must agree with coffer.yaml (a test compares them).
@@ -52,6 +63,9 @@ export const SITES = Object.freeze([
     feed: '/feed.xml',
   }),
 ]);
+
+/** The configuration that names the projects folders, unless --config names another. */
+export const DEFAULT_CONFIG = fileURLToPath(new URL('../coffer.yaml', import.meta.url));
 
 /** The whole run may take this long, in milliseconds, before a failing check gives up. */
 export const DEFAULT_TIMEOUT_MS = 300_000;
@@ -82,6 +96,13 @@ const CYRILLIC = /[А-яЁё]/;
  * @property {{ from: string, to: string }} redirect
  * @property {string} feed The address of the main feed, with its leading slash.
  * @property {string} [publicOrigin] The address the feed icon must be on, when `baseUrl` is replaced (default `baseUrl`).
+ */
+
+/**
+ * @typedef {object} ProjectAddresses
+ * @property {string} site The id of the site.
+ * @property {string} page The address of the project page, with its leading slash.
+ * @property {string | null} docs The address of its docs index, or null when it has none.
  */
 
 /**
@@ -359,6 +380,61 @@ async function checkFeedIcon(site, ctx) {
 }
 
 /**
+ * How many `h1` elements a page has. Comments, scripts and styles are not markup of the page.
+ *
+ * @param {string} html
+ * @returns {number}
+ */
+export function countH1(html) {
+  // One expression, so that whichever starts first wins: "<!--" in a script opens no comment.
+  const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
+  return markup.match(/<h1(?=[\s/>])/gi)?.length ?? 0;
+}
+
+/**
+ * Requires an address of the site to answer 200 directly.
+ *
+ * @param {Site} site
+ * @param {Context} ctx
+ * @param {string} path
+ * @returns {Promise<{ url: string, body: string }>} The address that was asked and the page.
+ * @throws {CheckFailure}
+ */
+async function requirePage(site, ctx, path) {
+  requireSecureBase(site.baseUrl, ctx);
+  const url = `${site.baseUrl}${path}`;
+  const answer = await request(ctx, url);
+  if (answer.status !== 200) throw new CheckFailure(`GET ${url} answered ${describeStatus(answer)}; expected 200`);
+  return { url, body: answer.body };
+}
+
+/**
+ * Check 7: a project page is served and has one main heading.
+ *
+ * @param {Site} site
+ * @param {Context} ctx
+ * @param {string} path
+ * @returns {Promise<void>}
+ */
+async function checkProjectPage(site, ctx, path) {
+  const { url, body } = await requirePage(site, ctx, path);
+  const headings = countH1(body);
+  if (headings !== 1) throw new CheckFailure(`GET ${url} has ${headings} h1 elements; expected exactly 1`);
+}
+
+/**
+ * Check 8: the docs index of a project is served.
+ *
+ * @param {Site} site
+ * @param {Context} ctx
+ * @param {string} path
+ * @returns {Promise<void>}
+ */
+async function checkDocsIndex(site, ctx, path) {
+  await requirePage(site, ctx, path);
+}
+
+/**
  * Runs `check` until it passes, with a growing pause, or until the deadline of the context.
  *
  * @param {Context} ctx
@@ -386,6 +462,7 @@ async function retrying(ctx, check) {
  * @typedef {object} SmokeOptions
  * @property {readonly Site[]} [sites] Default {@link SITES}.
  * @property {Record<string, string>} expectedBuiltAt The builtAt of this run's build, by site id.
+ * @property {readonly ProjectAddresses[]} [projects] The projects to check (default none).
  * @property {typeof fetch} [fetch]
  * @property {(ms: number) => Promise<void>} [sleep]
  * @property {() => number} [now]
@@ -421,6 +498,18 @@ export async function runSmokeTests(options) {
   };
   /** @type {CheckResult[]} */
   const results = [];
+  /**
+   * @param {string} site
+   * @param {string} check
+   * @param {() => Promise<void>} attempt
+   * @returns {Promise<CheckResult>}
+   */
+  const finish = async (site, check, attempt) => {
+    /** @type {CheckResult} */
+    const result = { site, check, ...(await retrying(ctx, attempt)) };
+    log(result.ok ? `PASS ${site}: ${check}` : `FAIL ${site}: ${check}\n     ${result.error} (after ${result.attempts} attempt(s))`);
+    return result;
+  };
   for (const site of options.sites ?? SITES) {
     const expected = options.expectedBuiltAt[site.id];
     /** @type {[string, () => Promise<void>][]} */
@@ -439,13 +528,15 @@ export async function runSmokeTests(options) {
       ['/favicon.ico answers 200 as an image', () => checkFavicon(site, ctx)],
       [`${site.feed} has an absolute <icon> that answers 200`, () => checkFeedIcon(site, ctx)],
     ];
-    for (const [check, run] of checks) {
-      const outcome = await retrying(ctx, run);
-      /** @type {CheckResult} */
-      const result = { site: site.id, check, ...outcome };
-      results.push(result);
-      log(result.ok ? `PASS ${site.id}: ${check}` : `FAIL ${site.id}: ${check}\n     ${result.error} (after ${result.attempts} attempt(s))`);
-    }
+    for (const [check, attempt] of checks) results.push(await finish(site.id, check, attempt));
+    // The number of projects grows with the content, so their checks do not wait for each other.
+    const projectChecks = (options.projects ?? [])
+      .filter((project) => project.site === site.id)
+      .flatMap(({ page, docs }) => {
+        const pageCheck = finish(site.id, `${page} answers 200 with one h1`, () => checkProjectPage(site, ctx, page));
+        return docs === null ? [pageCheck] : [pageCheck, finish(site.id, `${docs} (docs index) answers 200`, () => checkDocsIndex(site, ctx, docs))];
+      });
+    results.push(...(await Promise.all(projectChecks)));
   }
   return { ok: results.every((result) => result.ok), results };
 }
@@ -471,8 +562,32 @@ export function readExpectedBuiltAt(distDir, siteId) {
 }
 
 /**
+ * Lists the projects of the sites from the project folders in their content, as coffer reads them.
+ *
+ * @param {string} configPath The coffer.yaml.
+ * @param {readonly string[]} siteIds The sites to list.
+ * @returns {ProjectAddresses[]}
+ * @throws {Error} When the configuration or a project cannot be read, or a site is not in it.
+ */
+export function readProjects(configPath, siteIds) {
+  const config = loadConfig({ configPath });
+  return siteIds.flatMap((id) => {
+    const site = config.sites.find((candidate) => candidate.id === id);
+    if (!site) throw new Error(`${configPath} has no site ${id}`);
+    if (!site.projects) return [];
+    return loadProjects(site.projects.dir).map((project) => {
+      const page = projectUrl(site.urls.projects, project.slug);
+      const docs = /** @type {{ guides: unknown[], reference: object | null } | null | undefined} */ (project.fields.docs);
+      const published = Boolean(docs && (docs.guides.length > 0 || docs.reference));
+      return { site: id, page, docs: published ? `${page}${site.urls.docs}/` : null };
+    });
+  });
+}
+
+/**
  * @typedef {object} CliOptions
  * @property {string} dist
+ * @property {string} config The coffer.yaml that names the projects folders.
  * @property {number} timeoutMs
  * @property {string[]} siteIds
  * @property {Record<string, string>} bases Replacement addresses by site id (tests).
@@ -487,18 +602,19 @@ export function readExpectedBuiltAt(distDir, siteId) {
  */
 export function parseArgs(args) {
   /** @type {CliOptions} */
-  const options = { dist: resolve('dist'), timeoutMs: DEFAULT_TIMEOUT_MS, siteIds: [], bases: {}, allowInsecureLoopback: false };
+  const options = { dist: resolve('dist'), config: DEFAULT_CONFIG, timeoutMs: DEFAULT_TIMEOUT_MS, siteIds: [], bases: {}, allowInsecureLoopback: false };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--allow-insecure-loopback') {
       options.allowInsecureLoopback = true;
       continue;
     }
-    if (!['--dist', '--timeout', '--site', '--base'].includes(arg)) return { error: `unexpected argument "${arg}"` };
+    if (!['--dist', '--config', '--timeout', '--site', '--base'].includes(arg)) return { error: `unexpected argument "${arg}"` };
     const value = args[i + 1];
     if (value === undefined || value === '') return { error: `${arg} needs a value` };
     i += 1;
     if (arg === '--dist') options.dist = resolve(value);
+    else if (arg === '--config') options.config = resolve(value);
     else if (arg === '--site') options.siteIds.push(value);
     else if (arg === '--timeout') {
       const seconds = Number(value);
@@ -539,8 +655,11 @@ export async function main(args, io) {
   }));
   /** @type {Record<string, string>} */
   const expectedBuiltAt = {};
+  /** @type {ProjectAddresses[]} */
+  let projects;
   try {
     for (const site of sites) expectedBuiltAt[site.id] = readExpectedBuiltAt(options.dist, site.id);
+    projects = readProjects(options.config, sites.map((site) => site.id));
   } catch (error) {
     io.err(`smoke-test: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
@@ -548,6 +667,7 @@ export async function main(args, io) {
   const outcome = await runSmokeTests({
     sites,
     expectedBuiltAt,
+    projects,
     fetch: io.fetch,
     timeoutMs: options.timeoutMs,
     allowInsecureLoopback: options.allowInsecureLoopback,

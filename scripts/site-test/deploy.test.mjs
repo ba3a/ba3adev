@@ -43,9 +43,12 @@ test('the smoke test passes against the built sites, served the way Cloudflare P
     const out = [];
     /** @type {string[]} */
     const err = [];
+    const started = Date.now();
     const code = await main(args, { out: (line) => out.push(line), err: (line) => err.push(line) });
+    const elapsed = Date.now() - started;
     assert.equal(code, 0, `${err.join('\n')}\n${out.join('\n')}`);
-    assert.match(out.join('\n'), /all 12 checks passed/);
+    assert.match(out.join('\n'), /all \d+ checks passed/);
+    assert.ok(elapsed < 30_000, `a healthy run takes less than 30 s; it took ${elapsed} ms`);
   } finally {
     await Promise.all(servers.map((server) => server.close()));
   }
