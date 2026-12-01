@@ -283,6 +283,10 @@ async function problemsOf(site, width, scheme) {
   for (const column of narrow) {
     if (!closeTo(column.width, narrow[0].width)) lines.push(formatFailure({ site: site.id, page: column.url, width, scheme, check: 'column-width', detail: `narrow column ${column.width}, ${narrow[0].url} has ${narrow[0].width}` }));
   }
+  // On a phone the column is narrower than its measure, so the page keeps a gutter of 1rem on each side.
+  for (const column of narrow) {
+    if (width <= 480 && !closeTo(column.width, width - 32)) lines.push(formatFailure({ site: site.id, page: column.url, width, scheme, check: 'gutter', detail: `the column is ${column.width} wide on a ${width} px screen, expected ${width - 32} (a 1rem gutter on each side)` }));
+  }
   for (const column of wide) {
     const roomy = width - 32 > narrow[0].width + 1;
     if (roomy && column.width <= narrow[0].width + 1) lines.push(formatFailure({ site: site.id, page: column.url, width, scheme, check: 'column-width', detail: `wide column ${column.width} is not wider than the narrow one ${narrow[0].width}` }));
@@ -338,28 +342,80 @@ describe('theme layout on the fixture site', () => {
   }
 });
 
-describe('print layout of the ba3a theme', () => {
-  test('print drops the page frame: header, main and footer take the whole page width', async () => {
-    const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => basename(candidate.theme) === 'ba3a'));
-    const base = /** @type {{ url: string }} */ (servers.get(site.id)).url;
-    const context = await /** @type {import('playwright-core').Browser} */ (browser).newContext({ viewport: { width: 1280, height: 900 } });
-    try {
-      const page = await context.newPage();
-      await page.goto(new URL('/', base).href, { waitUntil: 'load' });
-      const screenMain = await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width);
-      await page.emulateMedia({ media: 'print' });
-      const widths = await page.evaluate(() => ({
-        page: document.documentElement.clientWidth,
-        header: /** @type {HTMLElement} */ (document.querySelector('.site-header')).getBoundingClientRect().width,
-        main: /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width,
-        footer: /** @type {HTMLElement} */ (document.querySelector('.site-footer')).getBoundingClientRect().width,
-      }));
-      assert.ok(screenMain < widths.page - 100, `on screen the frame is narrower than the page (${screenMain} of ${widths.page})`);
-      for (const name of /** @type {const} */ (['header', 'main', 'footer'])) {
-        assert.ok(closeTo(widths[name], widths.page), `print: the ${name} is ${widths[name]} wide, the page ${widths.page}`);
+describe('print layout', () => {
+  for (const site of config.sites) {
+    test(`${site.id}: print drops the page frame: header, main and footer take the whole page width`, async () => {
+      const base = /** @type {{ url: string }} */ (servers.get(site.id)).url;
+      const context = await /** @type {import('playwright-core').Browser} */ (browser).newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const page = await context.newPage();
+        await page.goto(new URL('/', base).href, { waitUntil: 'load' });
+        const screenMain = await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width);
+        await page.emulateMedia({ media: 'print' });
+        const widths = await page.evaluate(() => ({
+          page: document.documentElement.clientWidth,
+          header: /** @type {HTMLElement} */ (document.querySelector('.site-header')).getBoundingClientRect().width,
+          main: /** @type {HTMLElement} */ (document.querySelector('main')).getBoundingClientRect().width,
+          footer: /** @type {HTMLElement} */ (document.querySelector('.site-footer')).getBoundingClientRect().width,
+        }));
+        assert.ok(screenMain < widths.page - 100, `on screen the frame is narrower than the page (${screenMain} of ${widths.page})`);
+        for (const name of /** @type {const} */ (['header', 'main', 'footer'])) {
+          assert.ok(closeTo(widths[name], widths.page), `print: the ${name} is ${widths[name]} wide, the page ${widths.page}`);
+        }
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
-    }
-  });
+    });
+  }
+});
+
+describe('header of the my theme', () => {
+  for (const width of WIDTHS) {
+    test(`the title, the tagline and the navigation are centred, one above the other, at ${width} px`, async () => {
+      const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => basename(candidate.theme) === 'my'));
+      const base = /** @type {{ url: string }} */ (servers.get(site.id)).url;
+      const context = await /** @type {import('playwright-core').Browser} */ (browser).newContext({ viewport: { width, height: 900 } });
+      try {
+        const page = await context.newPage();
+        await page.goto(new URL('/', base).href, { waitUntil: 'load' });
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        const boxes = await page.evaluate(() => {
+          /** @param {string} selector */
+          const box = (selector) => {
+            const element = document.querySelector(selector);
+            if (!element) return null;
+            const rect = element.getBoundingClientRect();
+            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, align: getComputedStyle(element).textAlign };
+          };
+          return {
+            header: box('.site-header'),
+            title: box('.site-header .site-title'),
+            tagline: box('.site-header .site-tagline'),
+            nav: box('.site-header nav ul'),
+            toggle: box('.site-header .theme-switch'),
+          };
+        });
+        const header = /** @type {NonNullable<typeof boxes.header>} */ (boxes.header);
+        const centre = (header.left + header.right) / 2;
+        for (const name of /** @type {const} */ (['title', 'tagline'])) {
+          const box = boxes[name];
+          assert.ok(box, `the header has the ${name}`);
+          assert.ok(closeTo((box.left + box.right) / 2, centre), `the ${name} is centred in the header (${(box.left + box.right) / 2} of ${centre})`);
+        }
+        const title = /** @type {NonNullable<typeof boxes.title>} */ (boxes.title);
+        const tagline = /** @type {NonNullable<typeof boxes.tagline>} */ (boxes.tagline);
+        const nav = /** @type {NonNullable<typeof boxes.nav>} */ (boxes.nav);
+        const toggle = /** @type {NonNullable<typeof boxes.toggle>} */ (boxes.toggle);
+        // The navigation and the theme switch are one centred row (or two centred rows on a narrow screen).
+        const sameRow = Math.abs(toggle.top - nav.top) < nav.bottom - nav.top;
+        const rowCentre = sameRow ? (Math.min(nav.left, toggle.left) + Math.max(nav.right, toggle.right)) / 2 : (nav.left + nav.right) / 2;
+        assert.ok(closeTo(rowCentre, centre), `the navigation row is centred in the header (${rowCentre} of ${centre})`);
+        assert.ok(tagline.top >= title.bottom - 1, `the tagline (top ${tagline.top}) is below the title (bottom ${title.bottom})`);
+        assert.ok(nav.top >= tagline.bottom - 1, `the navigation (top ${nav.top}) is below the tagline (bottom ${tagline.bottom})`);
+        assert.equal(boxes.header?.align, 'center', 'the header text is centred');
+      } finally {
+        await context.close();
+      }
+    });
+  }
 });
