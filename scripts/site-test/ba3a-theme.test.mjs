@@ -433,7 +433,7 @@ test('the theme directory holds only styles, fonts, templates, UI strings, the c
     /^theme\.yaml$/,
     /^card\.svg\.njk$/,
     /^templates\/base\.njk$/,
-    // The landing layout (see specloop-landing.test.mjs).
+    // The landing layout (see landing-page.test.mjs).
     /^templates\/project-tool\.njk$/,
     /^templates\/partials\/landing(-facts|-accent)?\.njk$/,
     /^i18n\/en\.yaml$/,
@@ -471,7 +471,7 @@ test('the theme templates only extend the engine and override its blocks', () =>
     ),
   );
 
-  // The landing layout (project-tool.njk and partials/) has its own test, in specloop-landing.test.mjs.
+  // The landing layout (project-tool.njk and partials/) has its own test, in landing-page.test.mjs.
   for (const name of listFiles(templatesDir).filter((file) => !file.startsWith('partials/') && file !== 'project-tool.njk')) {
     const source = readFileSync(join(templatesDir, name), 'utf8');
     assert.ok(engineTemplates.includes(name), `${name} replaces an engine template`);

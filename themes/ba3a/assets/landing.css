@@ -20,7 +20,7 @@
    [data-theme="light"].
 
    Contrast: every text colour below is checked for WCAG AA in both schemes by
-   scripts/site-test/specloop-landing.test.mjs. Two tokens exist for that and are
+   scripts/site-test/landing-page.test.mjs. Two tokens exist for that and are
    not in the style guide: --accent-text, a darker rust for small accent text on
    the light page (--accent itself is 4.0:1 on the alternating background), and
    --on-accent, dark text on the orange buttons in the dark scheme (white would be
