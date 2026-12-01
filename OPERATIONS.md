@@ -35,7 +35,7 @@ node --version          # v24 or newer
 git --version
 git subtree -h          # prints the usage; "not a git command" means git-subtree is missing
 gh auth status          # logged in as ba3a, with repo and workflow scopes
-java -version           # 21, needed by npm test and the roto reference
+java -version           # 21, needed by npm run check:real and the roto reference
 ```
 
 The first block only reads. The pushes in 1.3, 1.4 and 3.2 go over HTTPS and need credentials; without a credential helper they prompt or fail. This command makes `gh` the git credential helper for github.com, and changes your global git configuration:
@@ -317,13 +317,14 @@ To update the lock file and test a release locally:
 ```sh
 npm update coffer
 npm test
+npm run check:real
 ```
 
 Commit `package.json` and `package-lock.json` together. To release coffer itself: in the engine repository move the "Unreleased" entries under a new `## x.y.z - date` heading, set the version in `package.json`, tag `vx.y.z` and push the tag. The refresh workflow compares the `engineVersion` of each live site with the newest release tag in the range, so a release is deployed within about half an hour.
 
 ## After a deploy
 
-The smoke test covers the deployment, not the content. After a deploy that touches the engine, a theme, the feeds or a project landing page, check by hand (read only):
+The smoke test covers the deployment, not the content. For each site it checks the home page, the redirect, the 404 page, the build time, the favicon and the feed icon; for each project it also checks that the project page answers 200 with one h1 and, when the project has docs, that the docs index answers 200. After a deploy that touches the engine, a theme, the feeds or a project landing page, check by hand (read only):
 
 - `https://ba3a.dev/favicon.ico` and `https://my.ba3a.dev/favicon.ico` return 200.
 - Both feeds (`https://ba3a.dev/devlog/feed.xml`, `https://my.ba3a.dev/feed.xml`) contain `<icon>` and pass the W3C feed validator (https://validator.w3.org/feed/).
@@ -341,11 +342,12 @@ node scripts/geometry-check.mjs
 
 - **Timing.** A Refresh run is scheduled every 15 minutes, GitHub may start it 5 to 15 minutes late, and a deploy takes a few minutes: a scheduled post appears in about 20 to 30 minutes, a change in a project's docs within an hour.
 - **Keepalive.** GitHub disables scheduled workflows of a public repository after 60 days without activity. Refresh has a keepalive job, and `keepalive.yml` runs monthly. They call the "enable workflow" API when the workflow is older than 30 days or on the 1st of the month. This is best effort: GitHub does not document that the call restarts the 60-day clock. Manual recovery: enable the workflow by hand (Actions tab, Refresh, Enable workflow, or `gh workflow enable refresh.yml`), then make a real commit, which resets the clock for certain. Keep the repository public. See [If the scheduled workflow stops](AUTHORING.md#if-the-scheduled-workflow-stops).
-- **`npm test` is not run before a deploy.** It takes about 2 minutes. The deploy runs the build, `coffer check` and the smoke test. Run `npm test` yourself before you push a change to scripts, themes or configuration.
+- **`npm test` is not run before a deploy.** The deploy runs the build, `coffer check` and the smoke test. Run `npm test` yourself before you push a change to scripts, themes or configuration. It works offline on a fixture site, needs a Chromium-based browser (`CHROME_PATH` names it when the script does not find it), and takes about 145 s (2.4 minutes): `test:scripts` 44 s, `test:generators` 4 s, `test:sites` 15 s plus the fixture build, `test:layout` 63 s (measured on the author's machine, 2026-12-02). Before the change, at commit f6bf6b0, `npm test` failed: `test:scripts` 44 s, `test:generators` 4 s, `test:sites` 185 s with a warm cache (about 10 minutes in the spec), 31 failures.
+- **`npm run check:real` checks the real build.** It restores the media originals the checkout lacks, builds both real sites into `.cache/test-dist`, runs `coffer check`, and tests the invariants in `scripts/site-test/real/`. It needs the network, JDK 21 and the media originals. Run it after a change of `coffer.yaml`, a project file or a coffer release.
 - **Hooks.** The first `npm install` on a computer sets `core.hooksPath` to the coffer hooks: pre-commit refreshes `media.lock.json`, pre-push uploads originals and aborts the push when that fails, post-checkout and post-merge pull originals.
 - **Stable ids.** Keep the blog ids `devlog` and `blog` and the project slugs as they are: they appear in addresses and in `npm run new`.
 - **License.** Do not add a root `LICENSE` without editing the sentence in `README.md` that says there is none.
-- **Analytics are off.** To turn on the Cloudflare Web Analytics beacon, edit `coffer.yaml` (the `analytics` key of a site), the "Analytics" section of [AUTHORING.md](AUTHORING.md#analytics) and the test in `scripts/test/authoring-docs.test.mjs` that expects them to be off.
+- **Analytics are off.** To turn on the Cloudflare Web Analytics beacon, edit `coffer.yaml` (the `analytics` key of a site) and the "Analytics" section of [AUTHORING.md](AUTHORING.md#analytics).
 - **Lighthouse.** The aim is 95 or more for performance and accessibility on a mobile profile, measured once and not a CI gate. With your permission, after the post `first` is published (remove `draft: true` from `content/ba3a.dev/devlog/first/index.md`, see below): `npx lighthouse@<exact version> https://ba3a.dev/devlog/first/ --only-categories=performance,accessibility --output=html --output-path=lighthouse-first.html` (the default profile is mobile; it needs Chrome and downloads the tool).
 
 ## Replace the seed content
@@ -354,7 +356,7 @@ Everything the sites show is a seed: drafts and placeholders, each with a `TODO:
 
 - Texts: `content/ba3a.dev/home.md`, `content/ba3a.dev/projects/*/project.yaml` and `content/ba3a.dev/projects/faultory/index.md` (the other pages are `site/landing.md` in their repositories), `content/ba3a.dev/devlog/first` and `second`, `content/my.ba3a.dev/pervyj` and `vtoroj`, and the Russian strings with a `TODO: rewrite` in `themes/my/i18n/ru.yaml`. Find them with `grep -rn "TODO" content themes coffer.yaml`.
 - Seed posts are drafts. A post is published when `draft: true` is removed from its front matter and its date is not in the future.
-- Photos: the pictures in the seed posts are generated, with made-up GPS data. Replace the files in the post folders with real photographs (the hooks update `media.lock.json`). Tests that name the seed posts or photos must change with them: `scripts/make-placeholders.mjs`, `scripts/site-test/seed-posts.test.mjs`, `scripts/test/media-config.test.mjs` and `scripts/test/seed-photos.test.mjs`.
+- Photos: the pictures in the seed posts are generated, with made-up GPS data. Replace the files in the post folders with real photographs (the hooks update `media.lock.json`). Tests that name the seed photos must change with them: `scripts/make-placeholders.mjs`, `scripts/test/media-config.test.mjs` and `scripts/test/seed-photos.test.mjs`. The tests of `npm test` use the fixture site and do not read the seed posts.
 - Card pictures, logos and key art under `content/ba3a.dev/projects/` are generated placeholders, too (`scripts/make-placeholders.mjs`).
 
 ## Open questions for you

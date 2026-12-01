@@ -35,9 +35,11 @@ Install with `npm install` (see [AUTHORING.md](AUTHORING.md#set-up-a-new-compute
 | `npm run new -- devlog "Title"` | Creates a draft post (`blog` is the id of the blog of my.ba3a.dev). |
 | `npm run build` | Builds both sites into `dist/`. |
 | `npm run check` | Checks the finished build in `dist/`. |
-| `npm test` | Runs the engine tests, the script and generator tests, and builds and checks both sites. |
+| `npm test` | Runs the script and generator tests, builds and checks a fixture site and tests it, and runs the layout tests in a browser. Offline. |
+| `npm run test:layout` | Runs only the layout tests (theme frame, header, landing, contents, game, print) in a browser. |
+| `npm run check:real` | Builds the real sites and checks their invariants. Needs the network, JDK 21 and the media originals. |
 
-`npm test` needs a network (the roto and specloop documentation is cloned from their public repositories), JDK 21 (the roto API reference is generated with Gradle and Dokka) and the seed photos, which it restores itself. Further scripts are `test:scripts`, `test:generators`, `test:sites`.
+`npm test` needs no network, no clone and no Gradle. It builds a fixture site (`scripts/site-test/fixtures/site/`), so a change of content never fails it. It needs a Chromium-based browser (Chrome, Edge or Chromium) for the layout tests; set `CHROME_PATH` when the script does not find it. It takes about 2.5 minutes. `npm run check:real` builds the real sites: it needs the network (the roto and specloop documentation is cloned from public repositories), JDK 21 (the roto API reference is generated with Gradle and Dokka) and the media originals, which it restores itself. Further scripts are `test:scripts`, `test:generators`, `test:sites` and `test:layout`.
 
 ## Licenses
 

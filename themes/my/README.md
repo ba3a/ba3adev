@@ -24,8 +24,8 @@ engine's components and this theme's own rules use (body, muted and link text,
 text on an accent button, code, control borders, the focus outline, the tagline,
 the navigation and the 404 page) is checked for WCAG 2.x AA contrast in light and
 dark by `scripts/site-test/my-theme.test.mjs`, which reads the values from the
-stylesheet. Change a colour there and `npm run test:sites` tells you whether it
-still passes. The stylesheet has no colour of its own outside the two schemes and
+stylesheet. Change a colour there and `npm test` tells you whether it
+still passes (it needs a Chromium-based browser, `CHROME_PATH`; `npm run test:layout` runs only the layout checks). The stylesheet has no colour of its own outside the two schemes and
 the print rule; a test enforces that.
 
 | Role | Light | Dark |

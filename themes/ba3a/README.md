@@ -24,8 +24,9 @@ The palette is defined once, in `assets/ba3a.css`. Every colour pair that the
 engine's components use (body, muted and link text, text on an accent button,
 code, control borders, the focus outline) is checked for WCAG 2.x AA contrast in
 light and dark by `scripts/site-test/ba3a-theme.test.mjs`, which reads the
-values from the stylesheet. Change a colour there and `npm run test:sites` tells
-you whether it still passes.
+values from the stylesheet. Change a colour there and `npm test` tells
+you whether it still passes. `npm run test:layout` checks the frame, the header, the
+landing, contents and game pages in a Chromium-based browser (`CHROME_PATH`).
 
 ## Brand
 
