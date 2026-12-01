@@ -1,0 +1,30 @@
+# A made-up tool with a landing page. The landing page, the brand files and the card come from
+# the folder fixtures/roto-mini/repo (a folder source, so no network is used), and so do the
+# guides and the reference.
+name: Pixelmill
+pitch: A pretend tool that turns made-up clips into made-up sprites.
+kind: tool
+status: in-development
+landing: { file: site/landing.md }
+brand: { dir: site/brand }
+card: repo:site/card.png
+cardAlt: A pale chest drawn with a few rectangles on a dark background.
+featured: true
+order: 2
+tag: pixelmill
+license: Apache-2.0
+repo: https://code.example/fixture/pixelmill
+docs:
+  source:
+    path: ../../../../../roto-mini/repo
+  guides:
+    - dir: docs
+      order: [overview.md, pipeline.md]
+  reference:
+    command: [node, fake-gradle.mjs]
+    format: html
+    output: roto-core/build/dokka/html
+    title: roto-core API reference
+    undocumented:
+      pattern: 'Undocumented: (?<name>\S+)'
+    index: dokka

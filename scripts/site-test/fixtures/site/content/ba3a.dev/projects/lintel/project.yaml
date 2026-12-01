@@ -1,0 +1,20 @@
+# A made-up tool with a landing page and guides, from the folder fixtures/landing-mini/repo.
+name: Lintel
+pitch: A pretend tool that checks a list of made-up doors.
+kind: tool
+status: released
+landing: { file: site/landing.md }
+brand: { dir: site/brand }
+card: repo:site/card.png
+cardAlt: A pale chest drawn with a few rectangles on a dark background.
+featured: true
+order: 4
+tag: lintel
+license: MIT
+repo: https://code.example/fixture/lintel
+docs:
+  source:
+    path: ../../../../../landing-mini/repo
+  guides:
+    - dir: docs
+      order: [getting-started.md, options.md]
