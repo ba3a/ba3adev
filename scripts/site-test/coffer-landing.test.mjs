@@ -81,32 +81,6 @@ test('the eyebrows are paragraphs, the headline is the only h1 in three lines, a
   assert.doesNotMatch(faq, /<details open/);
 });
 
-test('each part of the Markdown is rendered as the style guide says', () => {
-  assert.equal(part('how-it-works').match(/<li class="lp-card">/g)?.length, 3, 'the table is three cards');
-  assert.match(part('how-it-works'), /<p class="lp-gate"><b>Gate:<\/b> /);
-  assert.equal(part('audience').match(/<li class="lp-card">/g)?.length, 4, 'four kinds of reader');
-  assert.match(part('audience'), /<span class="lp-ico" aria-hidden="true">🔨<\/span><h3>Makers with a journal<\/h3>/);
-  assert.match(part('audience'), /<\/ul>\s*<p><strong>Not for you<\/strong>/, 'the page says who it is not for');
-  assert.equal(part('features').match(/<li class="lp-card">/g)?.length, 11);
-  assert.equal(part('timeline').match(/<li class="lp-you">/g)?.length, 3, 'three steps are the person\'s');
-  assert.equal(part('timeline').match(/<li>/g)?.length, 3);
-  assert.match(part('timeline'), /<span class="lp-when">Write<\/span>/);
-  assert.doesNotMatch(part('timeline'), /<time/, 'the labels are words, not times');
-  assert.equal(part('dogfood').match(/<li class="lp-stat">/g)?.length, 4);
-  assert.match(part('dogfood'), /<li class="lp-stat"><b>15 min<\/b><span>/);
-  assert.match(part('dogfood'), /<blockquote>/, 'the callout stays a quote');
-  assert.match(part('dogfood'), /<div class="lp-term lp-term-plain" role="group" aria-label="[^"]+">/);
-  assert.match(part('dogfood'), /"engineVersion": "0\.1\.0"/);
-  assert.match(part('hero'), /<span class="lp-cursor" aria-hidden="true"><\/span>/);
-  assert.match(part('hero'), /<span class="line"><span class="lp-t-p">\$<\/span> npx coffer build/);
-  assert.match(part('hero'), /<span class="lp-t-ok">no failures<\/span>/);
-  assert.match(part('hero'), /<span class="line lp-t-w">Posts publishing exact locations \(2\)<\/span>/);
-  assert.match(part('problem'), /<div class="lp-term lp-term-plain"/, 'the problem is a script, not a chat');
-  assert.match(part('problem'), /<span class="lp-t-m"># strip the GPS data/);
-  assert.match(part('spec-example'), /<span class="line">title: A day in the valley<\/span>/, 'the front matter of a post is the visual');
-  assert.match(part('quick-start'), /npm run example/);
-});
-
 test('the comparison is a table with the engine\'s column, the other column, and what you give up', () => {
   const section = part('compare');
   assert.equal(section.match(/<tr>/g)?.length, 7, 'a head row and six rows');

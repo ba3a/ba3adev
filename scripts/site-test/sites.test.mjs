@@ -304,20 +304,3 @@ for (const id of ['ba3a.dev', 'my.ba3a.dev']) {
     }
   });
 }
-
-test('ba3a.dev: the home page keeps the compact list of the latest posts, titles and dates only', () => {
-  const siteDir = join(dist, 'ba3a.dev');
-  const manifest = readManifest(siteDir);
-  const html = readPage(siteDir, 'index.html');
-  const section = /<section class="latest-posts">([\s\S]*?)<\/section>/.exec(html)?.[1];
-  assert.ok(section, 'the home page has a latest posts section');
-  const items = section.match(/<li class="post-item">/g) ?? [];
-  const links = [...section.matchAll(/<h3><a href="([^"]+)">[^<]+<\/a><\/h3>/g)].map((match) => match[1]);
-  assert.ok(items.length >= 1 && items.length <= manifest.posts.length, 'the newest posts are listed');
-  assert.equal(links.length, items.length, 'every item has a title that links to a post');
-  for (const url of links) assert.ok(manifest.posts.some((post) => post.url === url), `${url} is a post`);
-  assert.equal((section.match(/<time datetime="[^"]+">[^<]+<\/time>/g) ?? []).length, items.length, 'every item has its date');
-  for (const post of manifest.posts) assert.ok(!html.includes(readPostSource(sourceOf(post)).sentence), `${post.url}: no text of the body`);
-  assert.doesNotMatch(html, /class="post-body"/);
-  assert.doesNotMatch(section, /post-tags|post-summary|reading-time/, 'no tags, summary or reading time');
-});

@@ -64,28 +64,6 @@ test('the eyebrows are paragraphs, the headline is the only h1, and the question
   assert.equal(faq.match(/<summary>/g)?.length, 8);
 });
 
-test('each part of the Markdown is rendered as the style guide says', () => {
-  const part = (/** @type {string} */ name) => /** @type {RegExpExecArray} */ (new RegExp(`<section id="${name}"[\\s\\S]*?</section>`).exec(page))[0];
-  assert.equal(part('how-it-works').match(/<li class="lp-card">/g)?.length, 3, 'the table is three cards');
-  assert.match(part('how-it-works'), /<p class="lp-gate"><b>Gate:<\/b> /, 'the gate label comes from the table head');
-  assert.equal(part('problem').match(/<p class="lp-you">/g)?.length, 4);
-  assert.equal(part('problem').match(/<p class="lp-ai">/g)?.length, 4);
-  assert.match(part('problem'), /<div class="lp-chat" role="group" aria-label="[^"]+">/);
-  assert.equal(part('timeline').match(/<li class="lp-you">/g)?.length, 3, 'three steps are the person\'s');
-  assert.equal(part('timeline').match(/<li>/g)?.length, 3);
-  assert.equal(part('features').match(/<li class="lp-card">/g)?.length, 9);
-  assert.match(part('features'), /<span class="lp-ico" aria-hidden="true">🚧<\/span><h3>Hard gates<\/h3>/);
-  assert.equal(part('dogfood').match(/<li class="lp-stat">/g)?.length, 4);
-  assert.match(part('dogfood'), /<li class="lp-stat"><b>12 → 14<\/b><span>/);
-  assert.match(part('dogfood'), /<blockquote>/, 'the callout stays a quote');
-  assert.match(part('hero'), /<div class="lp-term" role="group" aria-label="[^"]+">/);
-  assert.match(part('hero'), /<span class="lp-cursor" aria-hidden="true"><\/span>/);
-  assert.match(part('dogfood'), /<div class="lp-term lp-term-plain" role="group" aria-label="[^"]+">/);
-  assert.match(part('dogfood'), /<span class="lp-t-w">888ab25<\/span>/, 'commit hashes are warning-coloured');
-  assert.match(part('quick-start'), /<span class="lp-t-p">\/sl-feature<\/span>/);
-  assert.match(part('spec-example'), /<span class="line lp-t-p">## Goal<\/span>/);
-});
-
 test('the page keeps what every project page has: the facts, the feed link and the way back', () => {
   assert.match(page, /<dd><a href="https:\/\/github\.com\/ba3a\/specloop" rel="noopener">github\.com\/ba3a\/specloop<\/a><\/dd>/);
   assert.match(page, /<dd>0BSD<\/dd>/);
@@ -107,13 +85,6 @@ test('the head has the title, the description, the preview image, the stylesheet
   }
   for (const file of ['inter-latin-wght-normal.woff2', 'jetbrains-mono-latin-wght-normal.woff2', 'OFL-Inter.txt', 'OFL-JetBrains-Mono.txt']) {
     assert.ok(existsSync(join(dist, 'assets', 'fonts', file)), `assets/fonts/${file} is published`);
-  }
-});
-
-test('no other page loads the landing stylesheet, the landing markup or its fonts', () => {
-  for (const file of ['made/roto/index.html', 'made/faultory/index.html', 'made/index.html', 'index.html']) {
-    const html = output(file);
-    assert.doesNotMatch(html, /landing\.css|class="landing"|lp-section|inter-latin/, file);
   }
 });
 

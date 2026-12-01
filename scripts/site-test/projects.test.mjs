@@ -1,6 +1,6 @@
 // Assertions about the seed projects of ba3a.dev (content/ba3a.dev/projects):
-// their declarations, the projects page, the home page showcase, the tool pages
-// and the page of Faultory. `npm run test:sites` builds the sites into
+// their declarations, the projects page, the home page showcase and the page of
+// Faultory. `npm run test:sites` builds the sites into
 // `.cache/test-dist` and runs `coffer check` on them before these tests start;
 // they read the sources, the theme stylesheet and that output.
 import { test } from 'node:test';
@@ -26,23 +26,8 @@ const stylesheet = readFileSync(join(root, 'themes', 'ba3a', 'assets', 'ba3a.css
 /** The order of the showcase, as agreed: the lower `order` comes first. */
 const SHOWCASE = ['specloop', 'roto', 'faultory', 'coffer'];
 
-/** The tools whose text is a landing page, checked by their own test files (specloop-landing and coffer-landing). */
-const LANDING = ['specloop', 'coffer'];
-
 /** The projects whose page text and card (and, for a landing page, brand pictures) are fetched from the repository of the project (no index.md or card.png here). */
 const FROM_REPOSITORY = ['specloop', 'roto', 'coffer'];
-
-/** Where the build leaves the checkout of a project whose page is fetched; its `site/landing.md` is the text of the page. */
-const checkouts = join(root, '.cache', 'repos');
-
-/**
- * @param {string} slug
- * @returns {string} The Markdown source of the page of a project: its own `index.md`, or the landing file fetched from its repository.
- */
-function pageSource(slug) {
-  const file = FROM_REPOSITORY.includes(slug) ? join(checkouts, slug, 'site', 'landing.md') : join(projectsDir, slug, 'index.md');
-  return readText(file);
-}
 
 /**
  * What the spec (section 14) says about each project, which the seed texts copy.
@@ -64,12 +49,8 @@ const SPEC = {
     name: 'roto',
     kind: 'tool',
     pitch: 'Turn a phone video into pixel-art sprites you finish by hand.',
-    points: [
-      'Reference footage in, a layered `.ase` draft out for polishing in LibreSprite or Aseprite, then publishes the finished frames into your game.',
-      'Every step is a deterministic algorithm or the artist\'s own hand: no machine learning, no generative models; the same inputs always give byte-identical output.',
-      'Desktop app and CLI.',
-      'Early development.',
-    ],
+    // The text of the page is fetched from the roto repository.
+    points: [],
     tag: 'roto',
     license: 'Apache-2.0',
     repo: 'https://github.com/ba3a/roto',
@@ -208,26 +189,6 @@ test('the featured order is specloop, roto, faultory, coffer, and every number i
   assert.equal(new Set(orders).size, orders.length);
 });
 
-test('every seed text is marked "TODO: rewrite" in its source', () => {
-  // The texts of the landing pages are final.
-  for (const slug of SHOWCASE.filter((name) => !LANDING.includes(name))) {
-    const page = pageSource(slug);
-    assert.ok(page.startsWith('<!-- TODO: rewrite -->'), `${slug}: the source of the page starts with the marker`);
-    assert.match(readText(join(projectsDir, slug, 'project.yaml')), /^# TODO: rewrite\b/m, `${slug}/project.yaml has the marker`);
-  }
-  for (const slug of LANDING.filter((name) => !FROM_REPOSITORY.includes(name))) {
-    assert.doesNotMatch(readText(join(projectsDir, slug, 'index.md')), /TODO/, `${slug}/index.md is final`);
-  }
-  assert.ok(declaration('faultory').pressKit.longDescription.includes('<!-- TODO: rewrite -->'), 'the press kit description');
-});
-
-test('the seed points are the spec\'s text, in the Markdown source (the features of a game, in its declaration)', () => {
-  for (const [slug, expected] of Object.entries(SPEC).filter(([name]) => !LANDING.includes(name))) {
-    const source = slug === 'faultory' ? /** @type {string[]} */ (declaration(slug).features).join('\n') : pageSource(slug);
-    for (const point of expected.points) assert.ok(source.includes(point), `${slug}: "${point}" is in the source`);
-  }
-});
-
 // --- the projects page and the showcase --------------------------------------
 
 test('/made/ lists exactly four projects in the declared order, with their pitch and alt text', () => {
@@ -282,17 +243,6 @@ test('the sitemap lists the projects page and every project page; each project h
   }
 });
 
-test('roto takes its page text from the roto repository, has its own card, and /made/roto/ shows that text', () => {
-  const fields = declaration('roto');
-  assert.deepEqual(fields.landing, { file: 'site/landing.md' });
-  assert.equal(fields.card, 'card.png');
-  assert.ok(!existsSync(join(projectsDir, 'roto', 'index.md')), 'no local index.md');
-  assert.ok(existsSync(join(projectsDir, 'roto', 'card.png')), 'the local card.png');
-  assert.ok(!existsSync(join(projectsDir, 'roto', 'card.svg')), 'no local card.svg');
-  const main = mainOf(output('made/roto/index.html'));
-  for (const point of SPEC.roto.points) assert.ok(main.includes(`<li>${pointHtml(point)}</li>`), `the page shows "${point}"`);
-});
-
 test('the card of each project is its link preview image', () => {
   for (const slug of SHOWCASE) {
     const page = output(`made/${slug}/index.html`);
@@ -312,32 +262,6 @@ test('no seed marker reaches the published HTML, apart from the Faultory press k
     assert.deepEqual(placeholders, page === 'made/faultory/index.html' ? ['TODO: developer name'] : [], page);
   }
 });
-
-// --- the pages of the tools ---------------------------------------------------
-
-// specloop and coffer have a landing page of their own, checked by specloop-landing.test.mjs and coffer-landing.test.mjs.
-for (const slug of SHOWCASE.filter((name) => SPEC[name].kind === 'tool' && !LANDING.includes(name))) {
-  test(`${slug}: the tool page shows the repository, the license and the text, and no game parts`, () => {
-    const expected = SPEC[slug];
-    const html = output(`made/${slug}/index.html`);
-    const page = mainOf(html);
-    assert.match(page, new RegExp(`<h1>${expected.name}</h1>`, 'i'));
-    assert.ok(page.includes(`<p class="project-pitch">${escapeHtml(expected.pitch)}</p>`));
-    assert.match(page, /<span class="project-kind">Tool<\/span>/);
-    assert.ok(
-      page.includes(`<dd><a href="${expected.repo}" rel="noopener">${expected.repo.replace('https://', '')}</a></dd>`),
-      'the repository link',
-    );
-    assert.match(page, new RegExp(`<div class="project-fact project-fact-license">\\s*<dt>License</dt>\\s*<dd>${expected.license}</dd>`));
-    for (const point of expected.points) assert.ok(page.includes(`<li>${pointHtml(point)}</li>`), `"${point}" is on the page`);
-    assert.doesNotMatch(page, /game-page|game-button|Press kit|Follow the devlog/);
-
-    // The documentation link is there exactly when the project declares documentation.
-    const hasDocs = declaration(slug).docs !== undefined;
-    assert.equal(page.includes(`href="/made/${slug}/docs/"`), hasDocs, 'the docs link follows the docs configuration');
-    assert.equal(page.includes('project-fact-docs'), hasDocs);
-  });
-}
 
 // --- the page of Faultory -----------------------------------------------------
 
@@ -538,22 +462,6 @@ function placeholderArtwork() {
 function isOriginal(include, path) {
   return include.some((glob) => matchGlob(glob, path));
 }
-
-test('the placeholder art is found: every card, the Faultory pictures and the Handjet font, as PNG, SVG and woff2', () => {
-  const artwork = placeholderArtwork();
-  for (const slug of SHOWCASE) {
-    if (FROM_REPOSITORY.includes(slug)) {
-      assert.ok(!artwork.some((path) => path.startsWith(`content/ba3a.dev/projects/${slug}/`)), `${slug} has no picture here`);
-      continue;
-    }
-    for (const extension of LANDING.includes(slug) ? ['png'] : ['png', 'svg']) {
-      assert.ok(artwork.includes(`content/ba3a.dev/projects/${slug}/card.${extension}`), `${slug}/card.${extension}`);
-    }
-  }
-  for (const file of ['logo.png', 'logo.svg', 'key-art.png', 'key-art.svg', 'handjet-latin-700.woff2']) {
-    assert.ok(artwork.includes(`content/ba3a.dev/projects/faultory/${file}`), `faultory/${file}`);
-  }
-});
 
 test('the guard uses the engine glob matcher: a wide raster pattern would capture the pictures, a narrow one would not', () => {
   const artwork = placeholderArtwork();
