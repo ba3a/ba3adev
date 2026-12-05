@@ -238,6 +238,21 @@ main {
   }
 }
 
+/* The profile (home and CV page) and the CV, from cv.yaml. */
+.profile-label {
+  margin-block: 0.25rem;
+}
+
+.profile-meta,
+.profile-links {
+  margin-block: 0.5rem;
+}
+
+.cv-section > h2 {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--coffer-border);
+}
+
 /* The links under the home page sections: "All projects" and "All posts" have
    one size and one gap above (the engine gives them 0.9375rem and the inherited
    size), and the secondary links are a deliberate muted, smaller line with a

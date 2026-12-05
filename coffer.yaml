@@ -11,12 +11,6 @@ sites:
     theme: themes/ba3a
     contentLicense: All rights reserved
     typography: { hangLines: true }
-    links:
-      # TODO: add the LinkedIn profile URL, for example:
-      # - { label: LinkedIn, url: "https://www.linkedin.com/in/<profile>" }
-      - { label: GitHub, url: "https://github.com/ba3a" }
-      # TODO: add the contact address as a mailto: link, for example:
-      # - { label: Email, url: "mailto:<address>" }
     blogs:
       - { id: devlog, dir: content/ba3a.dev/devlog, prefix: devlog, title: Devlog, shareSummary: true, index: full }
     urls: { projects: made, docs: docs, tags: tags, series: series }

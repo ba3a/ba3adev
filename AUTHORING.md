@@ -207,6 +207,14 @@ projects: [roto]
 
 Such a post gets a badge, a project block at its end (pitch, links, docs, the latest other posts) and a place in the project's feed. A slug in `projects:` that no project has fails the build. Link to a project from text with `[roto](project:roto)`. See [Posts about a project](https://github.com/ba3a/coffer/blob/v0.1.0/docs/projects.md#posts-about-a-project).
 
+## The CV
+
+`content/ba3a.dev/cv.yaml` is the one source of the page `/cv/`, its PDF and DOCX files, the profile on the home page and the schema.org `Person` data. The keys are those of [JSON Resume](https://jsonresume.org/schema); coffer's `docs/cv.md` lists them. An unknown key fails the build.
+
+- The repository and the site are public: no phone number and no street address.
+- The PDF is the CV page printed by Chrome, Chromium or Edge, so a build needs one of them. Set `CHROME_PATH` when coffer does not find it.
+- For a photo, set `basics.image` to a file in `content/ba3a.dev/`.
+
 ## Drafts and scheduling
 
 - `draft: true` keeps a post out of the published sites. `npm run new` creates drafts.

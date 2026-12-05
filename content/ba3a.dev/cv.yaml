@@ -1,0 +1,212 @@
+# The CV: the page /cv/, its downloads and the profile on the home page (see AUTHORING.md#the-cv).
+# This repository is public: no phone number, no citizenship, no salary, no street address.
+# JSON Resume schema (https://jsonresume.org/schema), YAML. Text fields are Markdown.
+downloads: [pdf, docx]
+basics:
+  name: Vasily Petrov
+  label: Senior Java Backend Engineer · Distributed Systems · AI-driven delivery
+  email: petrovvd@gmail.com
+  url: https://ba3a.dev
+  availability: "Open to new roles: on-site in Yerevan, remote, or relocation"
+  summary: >-
+    Senior Java engineer with 9+ years building backend platforms in long-lived,
+    business-critical environments. At Syrve I was the only in-house engineer on the
+    core Java server of a ~30-year-old, ~1.5M-line platform deployed in thousands of
+    installations across 50+ countries, the component nearly every other part of the
+    product depended on. Before that, nearly four years in a regulated banking context,
+    moving a legacy platform to Spring Boot microservices with event-driven integration
+    over Kafka. Strong in data replication, caching, multi-version API compatibility,
+    legacy modernization and production incident diagnosis.
+
+
+    Today I deliver primarily by directing coding agents: I built
+    [specloop](https://github.com/ba3a/specloop), an open-source spec-driven harness for
+    Claude Code that is itself developed through specloop, shipped two more public
+    projects with it, and contribute to
+    [EPAM DMTools](https://github.com/epam/dm.ai), a dark-factory orchestration tool.
+  location:
+    city: Yerevan
+    countryCode: AM
+    region: Armenia (UTC+4)
+  profiles:
+    - network: LinkedIn
+      username: vasily-petrov-0ab56220
+      url: https://www.linkedin.com/in/vasily-petrov-0ab56220
+    - network: GitHub
+      username: ba3a
+      url: https://github.com/ba3a
+    - network: Telegram
+      username: ba3a_ba3a
+      url: https://t.me/ba3a_ba3a
+
+work:
+  - name: Independent — freelance and open source
+    position: Software Engineer, AI-driven development
+    location: Yerevan, Armenia
+    startDate: "2026-01"
+    summary: >-
+      Turnkey delivery for small-business clients as a registered sole proprietor,
+      plus open-source tools built with coding agents (see [Projects](#projects)).
+    highlights:
+      - "**Logistics back-office application** for a small-business client, built solo with AI agents and running in production: Kotlin + Spring Boot 4, OAuth2, role-based access control, workflow state machine, Telegram notifications; Dockerized deployment on a VPS, handover to the client"
+
+  - name: Syrve
+    position: Senior Java Developer
+    location: Yerevan, Armenia
+    startDate: "2023-10"
+    endDate: "2026-01"
+    description: Restaurant-management platform
+    summary: >-
+      POS, kitchen displays, warehouse, staff scheduling, finance, reporting, payment and
+      fiscal integrations. Thousands of installations in 50+ countries, each on its own
+      version; ~1.5M-line codebase; platform peaks of ~870 Mbit/s and up to 15K concurrent
+      messaging connections.
+    highlights:
+      - "**Only in-house engineer on the core Java server**, reporting to the CTO: stability, performance and business-critical workflows for the component the rest of the platform depended on"
+      - "Maintained, used and evolved the **distributed data replication and migration subsystem**: one replica per site, star topology through a central hub, volume-, schedule- or manually-triggered sync, domain-specific conflict resolution and schema evolution between versions"
+      - "Maintained, used and evolved the **multi-version API and protocol adapter layer** providing backward and forward compatibility across 5–10 major versions (20–30 in total) running in production at once"
+      - "Maintained and evolved a **custom first-level cache** with age-based eviction on a schedule and under a per-customer memory limit, and a **custom OLAP framework** for analytical queries over transactional data"
+      - "Ran a **Hibernate 3 → 5 migration** touching ~0.5M lines, including the in-house schema migration and validation engine; it unblocked the **Java 8 → 21** upgrade and removed 1,000+ lines of hand-written code"
+      - "Engineered **backport-compatible patches** applied to many deployed versions at once: security and defect fixes without per-version rework"
+      - "**Production incident investigation** for live customer installations: reproducing issues on customer database dumps, profiling, performance tuning, memory and GC analysis"
+      - "Delivered country-specific fiscal and regulatory features without disrupting existing behaviour; took part in architecture decisions, cross-team issue resolution and CI/CD improvements (TeamCity)"
+    keywords: [Java 8–21, Spring, Java EE, Hibernate, PostgreSQL, MS SQL, Ant, TeamCity, Codex]
+
+  - name: I-Teco
+    position: Senior Java Developer
+    location: Moscow, Russia
+    startDate: "2020-01"
+    endDate: "2023-10"
+    description: Outstaffed to a major bank
+    summary: >-
+      Internal process-management platform that guides clerks through regulated
+      workflows, with heavy integration into internal bank systems and government services.
+    highlights:
+      - "Moved the platform from a Pega prototype to **Spring Boot microservices**: about 60 services split along business domains; my team owned about 10"
+      - "**Built event-driven, asynchronous communication between services over Kafka**; designed service boundaries and API contracts"
+      - "**Removed Oracle-specific dependencies 1–1.5 years ahead of the move to PostgreSQL**, so the switch itself took about two months with minimal disruption"
+      - "Implemented complex business workflows and validation logic; integrations with internal bank systems and government services"
+      - "Diagnosed production issues with no access to the bank's production environments or data"
+      - "Owned API design, deployment pipelines and reliability within the team; onboarded and mentored engineers, presented internal libraries at knowledge-sharing sessions"
+    keywords: [Java 8–17, Spring Boot, Spring Data, Spring Batch, Spring Cloud, Spring Security, Kafka, Hibernate, Oracle, PostgreSQL, Mockito, Maven, Gradle, Liquibase]
+
+  - name: NTR-lab
+    position: Java Developer, junior to senior
+    location: Moscow / Tomsk, Russia
+    startDate: "2017-05"
+    endDate: "2020-01"
+    description: Outsourced software development
+    summary: >-
+      About ten client projects, from a couple of months to engagements I returned to
+      throughout my time there, from greenfield to legacy; occasionally team lead and
+      solution architect. Selected projects below.
+    highlights:
+      - "**Public-transport routing backend**: real-time telemetry ingestion from Moscow's entire public transport fleet into Redis, updates API for mobile clients; taken from prototype to production, including architecture, testing, support and DevOps"
+      - "**Retail cash-register backend**, built from scratch: REST API over synchronous fiscal hardware, serialising concurrent access so parallel requests could not corrupt device state; monitoring via Zabbix"
+      - "**Government mobile app backend** (API gateway / proxy) and a **SaaS backend for a US client**, both built from scratch"
+      - "Set up CI on Bamboo from scratch"
+    keywords: [Java 8, Spring Boot, Java EE (WildFly), Hibernate, PostgreSQL, Oracle, Redis, Elasticsearch, MQ, Docker, Flyway, Bamboo]
+
+  - name: Jurinfor
+    position: Junior Scientist
+    location: Moscow, Russia
+    startDate: "2013-06"
+    endDate: "2017-05"
+    summary: Research and educational software during MSc and postgraduate studies.
+    keywords: [Java, PHP, OCaml, MySQL]
+
+projects:
+  - name: specloop
+    url: https://github.com/ba3a/specloop
+    startDate: "2026-10"
+    roles: [Author]
+    type: open source
+    description: >-
+      Spec-driven development loop for Claude Code, built from hooks, slash commands and
+      a small Python state machine. Runs inside a regular session, no API keys or
+      separate orchestrator. Developed through specloop itself.
+    highlights:
+      - "Spec → plan → implement → review; a phase closes only when its gate passes (plan exists, the project's tests exit 0, reviewer agent approves), and a failed gate is fed back to the agent"
+      - "A planning subagent splits large specs into schema-validated steps; after human approval each step runs implement → review in fresh subagents and ends in one commit"
+      - "Guardrails: per-phase edit limits, push/PR blocked until done, locked atomic state shared by several concurrent chats"
+      - "Releases 0.1–0.3 in two weeks; hardened the reviewer gate against gaming after an external contributor's PR"
+    keywords: [Claude Code, Python, hooks, subagents, quality gates]
+
+  - name: coffer
+    url: https://github.com/ba3a/coffer
+    startDate: "2026-11"
+    roles: [Author]
+    type: open source
+    description: >-
+      Static site engine on Node.js, built through specloop. It runs
+      [ba3a.dev](https://ba3a.dev), my personal site.
+    highlights:
+      - "Blogs, project pages and documentation pulled from the projects’ own repositories; generated API reference; en/ru localization; full-text search"
+      - "The build fails on broken links and missing assets; CI on GitHub Actions"
+    keywords: [Node.js, Nunjucks, GitHub Actions]
+
+  - name: roto
+    url: https://github.com/ba3a/roto
+    startDate: "2026-10"
+    roles: [Author]
+    type: open source
+    description: >-
+      Kotlin video-to-pixel-art tool that prepares sprites for Faultory, built end to end
+      through specloop.
+    highlights:
+      - "Deterministic pipeline with byte-identical output for identical inputs; no ML by design"
+    keywords: [Kotlin, Compose Desktop, ffmpeg]
+
+  - name: Faultory
+    startDate: "2026-03"
+    roles: [Author]
+    type: indie game
+    description: >-
+      Indie game with Claude Code as the main implementer; public repository on
+      [GitHub](https://github.com/ba3a).
+    highlights:
+      - "Runs on **EPAM DMTools** through GitHub Actions: the factory opens pull requests for agent-implemented changes; contributed fixes to DMTools upstream, merged"
+      - "Built an MCP server that lets bots play the game headless to tune balance"
+    keywords: [Kotlin, Claude Code, EPAM DMTools, MCP]
+
+education:
+  - institution: National Research Nuclear University MEPhI
+    area: Mathematics
+    studyType: Specialist (master's equivalent)
+    startDate: "2010"
+    endDate: "2015"
+
+certificates:
+  - name: Oracle Certified Associate, Java SE 8 Programmer
+    issuer: Oracle
+    date: "2021"
+
+skills:
+  - name: Languages
+    keywords: [Java 8–21, SQL, Kotlin (agent-implemented), Python (agent-implemented), Node.js (agent-implemented)]
+  - name: Frameworks
+    keywords: [Spring Boot, Spring Data, Spring Batch, Spring Cloud, Spring Security, Hibernate/JPA, Java EE, JUnit, Mockito]
+  - name: Messaging and distributed systems
+    keywords: [Kafka, ActiveMQ/MQ, microservices, event-driven architecture, data replication and conflict resolution, schema evolution, backward/forward API compatibility]
+  - name: Data
+    keywords: [PostgreSQL, Oracle, MS SQL, Redis, Elasticsearch]
+  - name: JVM and production
+    keywords: [profiling, memory and GC troubleshooting, incident diagnosis in live customer environments]
+  - name: Infrastructure
+    keywords: [Docker, Docker Compose, Linux, nginx, Maven, Gradle, Flyway, Liquibase, GitHub Actions, GitLab CI, TeamCity, Bamboo, Grafana, Zabbix, Git]
+  - name: AI-assisted engineering
+    keywords: [Claude Code (hooks, subagents, skills, CLAUDE.md, MCP), OpenAI Codex, MCP servers, quality gates, schema-validated agent output, EPAM DMTools]
+  - name: Process
+    keywords: [Agile, Scrum]
+
+languages:
+  - language: Russian
+    fluency: Native
+  - language: English
+    fluency: C1
+  - language: Armenian
+    fluency: A2
+
+meta:
+  version: "1.0.0"
+  lastModified: "2026-12-05"

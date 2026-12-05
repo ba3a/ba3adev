@@ -44,7 +44,9 @@ const fold = (text) =>
     .replace(/[  ]/g, ' ')
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, '-');
+    .replace(/[–—]/g, '-')
+    // A sentence of home.md may wrap, and the page keeps the line break.
+    .replace(/\s+/g, ' ');
 
 /**
  * @param {import('coffer').SiteConfig} site

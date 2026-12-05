@@ -366,6 +366,7 @@ test('ba3a.dev: the compact header has the wordmark, the navigation and the engi
   const expected = [
     ...(site.projects ? [['Projects', `/${site.urls.projects}/`]] : []),
     ['Devlog', '/devlog/'],
+    ['CV', '/cv/'],
     ['Search', '/devlog/search/'],
   ];
   assert.deepEqual(links, expected);

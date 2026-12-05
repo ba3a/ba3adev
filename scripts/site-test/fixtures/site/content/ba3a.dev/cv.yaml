@@ -1,0 +1,18 @@
+downloads: [pdf, docx]
+basics:
+  name: Ada Example
+  label: Maker of small made-up tools
+  email: hello@ba3a.example
+  location: { city: Nowhere }
+  availability: Nothing on this page is real
+  summary: I keep a **pretend** project honest.
+  profiles:
+    - { network: Code, url: "https://code.example/fixture" }
+work:
+  - name: Invented Harbour
+    position: Checker of routes
+    startDate: 2020-02
+    highlights:
+      - Walked a harbour that does not exist.
+skills:
+  - { name: Tools, keywords: [Checks, Maps] }
