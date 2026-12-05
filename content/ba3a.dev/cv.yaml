@@ -195,7 +195,7 @@ skills:
   - name: Infrastructure
     keywords: [Docker, Docker Compose, Linux, nginx, Maven, Gradle, Flyway, Liquibase, GitHub Actions, GitLab CI, TeamCity, Bamboo, Grafana, Zabbix, Git]
   - name: AI-assisted engineering
-    keywords: [Claude Code (hooks, subagents, skills, CLAUDE.md, MCP), OpenAI Codex, MCP servers, quality gates, schema-validated agent output, EPAM DMTools]
+    keywords: ["Claude Code (hooks, subagents, skills, CLAUDE.md, MCP)", OpenAI Codex, MCP servers, quality gates, schema-validated agent output, EPAM DMTools]
   - name: Process
     keywords: [Agile, Scrum]
 
