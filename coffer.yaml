@@ -11,6 +11,9 @@ sites:
     theme: themes/ba3a
     contentLicense: All rights reserved
     typography: { hangLines: true }
+    # Shown on the home page only, under the profile. The CV (cv.yaml) does not list it.
+    links:
+      - { label: Hire me on Fiverr, url: "https://www.fiverr.com/sellers/vasilypetrov42" }
     blogs:
       - { id: devlog, dir: content/ba3a.dev/devlog, prefix: devlog, title: Devlog, shareSummary: true, index: full }
     urls: { projects: made, docs: docs, tags: tags, series: series }

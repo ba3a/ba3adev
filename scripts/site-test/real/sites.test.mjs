@@ -61,3 +61,16 @@ test('the build report covers every site and has no error', () => {
   assert.deepEqual(report.errors, []);
   for (const site of config.sites) assert.ok(report.info.some((entry) => entry.site === site.id), `the report is of a build of ${site.id}`);
 });
+
+// The site links (`links` in coffer.yaml) are for the home page only: the CV lists the profiles of cv.yaml.
+for (const site of config.sites.filter((s) => s.links?.length)) {
+  test(`${site.id}: the site links are on the home page and not on the CV`, () => {
+    const home = read(join(dist, site.id, 'index.html'));
+    const cvPage = join(dist, site.id, 'cv', 'index.html');
+    const cv = existsSync(cvPage) ? read(cvPage) : '';
+    for (const { url } of site.links) {
+      assert.ok(home.includes(`href="${url}"`), `${site.id}/index.html links to ${url}`);
+      assert.ok(!cv.includes(url), `${site.id}/cv/index.html does not mention ${url}`);
+    }
+  });
+}

@@ -367,7 +367,6 @@ These were decided as defaults and need your confirmation:
 - The Russian copy of the personal blog, its theme strings and the seed posts.
 - The accent colour of the Faultory page (`accent` in `content/ba3a.dev/projects/faultory/project.yaml`).
 - The statuses of specloop and coffer (`status` in their `project.yaml` files; one of idea, in-development, released, maintained, archived).
-- The LinkedIn and email links (the two commented lines in `coffer.yaml`).
 - The developer name of the Faultory press kit (`pressKit.developer`, now `TODO: developer name`).
 
 ## A new tool project
