@@ -20,6 +20,15 @@
 <link rel="stylesheet" href="{{ '/assets/my.css' | url }}">
 {% endblock %}
 
+{#- The home page of this site is the index of the blog at the root, which would get a generated title card. A shared link to the site should show the social picture instead (see themes/my/README.md), so on the home page only the preview image is swapped; every other page keeps its own. The rest of the engine's tags is kept with super(). -#}
+{% block page_meta %}
+{% if meta and meta.url == site.baseUrl + '/' %}
+{{ super() | replace(meta.image, site.baseUrl + ('/assets/brand/social.png' | url)) | safe }}
+{% else %}
+{{ super() }}
+{% endif %}
+{% endblock %}
+
 {#- The credit line of the footer links "coffer" to its page on ba3a.dev. The engine's footer (the license and the credit) is kept with super(), and only the word at the end of the credit is replaced, so the translated text of the line stays the engine's. -#}
 {% block footer %}
 {{ super() | replace(r/coffer(?=<\/p>)/, '<a href="https://ba3a.dev/made/coffer/">coffer</a>') | safe }}

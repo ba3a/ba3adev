@@ -74,3 +74,16 @@ for (const site of config.sites.filter((s) => s.links?.length)) {
     }
   });
 }
+
+test('the home page and the 404 page of every site show the social picture in link previews', () => {
+  for (const site of config.sites) {
+    assert.equal(site.defaultImage, '/assets/brand/social.png', `${site.id} sets defaultImage`);
+    const picture = `${site.baseUrl}${site.defaultImage}`;
+    assert.ok(existsSync(join(dist, site.id, 'assets', 'brand', 'social.png')), `${site.id}: the picture is in the output`);
+    for (const file of ['index.html', '404.html']) {
+      const html = read(join(dist, site.id, file));
+      assert.ok(html.includes(`<meta property="og:image" content="${picture}">`), `${site.id}/${file}: og:image`);
+      assert.ok(html.includes(`<meta name="twitter:image" content="${picture}">`), `${site.id}/${file}: twitter:image`);
+    }
+  }
+});

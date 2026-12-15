@@ -24,6 +24,8 @@ sites:
     icon: assets/brand/icon-192.png
     favicon: assets/brand/favicon.ico
     appleTouchIcon: assets/brand/apple-touch-icon.png
+    # The picture shown when a link to a page without a card of its own is shared.
+    defaultImage: /assets/brand/social.png
 
   - id: my.ba3a.dev
     baseUrl: https://my.ba3a.dev
@@ -44,6 +46,7 @@ sites:
     icon: assets/brand/icon-192.png
     favicon: assets/brand/favicon.ico
     appleTouchIcon: assets/brand/apple-touch-icon.png
+    defaultImage: /assets/brand/social.png
 
 
 # Original photos and videos are kept out of git, in a private Cloudflare R2 bucket, and

@@ -166,7 +166,7 @@ test('the theme directory holds only styles, fonts, brand pictures, the header t
   }
 });
 
-test('the theme templates only extend the engine and override its head, footer and nav blocks', () => {
+test('the theme templates only extend the engine and override its head, footer, nav and page_meta blocks', () => {
   const templatesDir = join(themeDir, 'templates');
   const engineTemplatesDir = join(engineTheme, 'templates');
   const engineTemplates = listFiles(engineTemplatesDir);
@@ -192,7 +192,7 @@ test('the theme templates only extend the engine and override its head, footer a
     const blocks = [...source.matchAll(/\{%-?\s*block\s+([a-z_]+)/g)].map((m) => m[1]);
     for (const block of blocks) assert.ok(engineBlocks.has(block), `${name}: block "${block}" exists in the engine's ${name}`);
     // Overriding "header" and redeclaring the blocks nested in it would drop the theme switch.
-    assert.deepEqual([...blocks].sort(), ['footer', 'head', 'nav'], `${name} overrides head, footer and nav and nothing else`);
+    assert.deepEqual([...blocks].sort(), ['footer', 'head', 'nav', 'page_meta'], `${name} overrides head, footer, nav and page_meta and nothing else`);
     const footer = /\{%-?\s*block footer\s*-?%\}([\s\S]*?)\{%-?\s*endblock/.exec(source);
     assert.ok(footer && /\{\{\s*super\(\)/.test(footer[1]), 'the footer block keeps the engine footer with super()');
     const head = /\{%-?\s*block head\s*-?%\}([\s\S]*?)\{%-?\s*endblock/.exec(source);
@@ -661,9 +661,14 @@ test('the card template is the theme\'s own and not a copy of the engine\'s or o
 });
 
 test('my.ba3a.dev: the theme\'s cards are the ones used for link previews', async () => {
-  const html = output('my.ba3a.dev', 'index.html');
-  const image = new RegExp(`<meta property="og:image" content="${site.baseUrl.replace(/\./g, '\\.')}(/cards/[0-9a-f]+\\.png)">`).exec(html);
-  assert.ok(image, 'the home page has a generated card');
+  // The home page shows the social picture (see the test below), so the card is looked for on the other pages.
+  const base = site.baseUrl.replace(/\./g, '\\.');
+  const pattern = new RegExp(`<meta property="og:image" content="${base}(/cards/[0-9a-f]+\\.png)">`);
+  const page = listFiles(join(dist, 'my.ba3a.dev'))
+    .filter((name) => name.endsWith('.html') && name !== 'index.html' && name !== '404.html')
+    .find((name) => pattern.test(read(join(dist, 'my.ba3a.dev', ...name.split('/')))));
+  assert.ok(page, 'a page of the blog has a generated card');
+  const image = /** @type {RegExpExecArray} */ (pattern.exec(read(join(dist, 'my.ba3a.dev', ...page.split('/')))));
   const file = join(dist, 'my.ba3a.dev', ...image[1].split('/').filter(Boolean));
   assert.ok(existsSync(file));
   const { info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
@@ -790,4 +795,20 @@ test('no leak between the themes: each site loads its own stylesheet only, and t
   const builtFonts = listFiles(join(dist, 'ba3a.dev', 'assets')).filter((name) => name.startsWith('fonts/')).map((name) => name.slice('fonts/'.length));
   for (const name of mineFonts) assert.ok(!builtFonts.includes(name), `ba3a.dev has no font file ${name} of the my theme`);
   assert.ok(!/literata/i.test(theirs), 'the other site names no font of this theme');
+});
+
+// --- the preview image of the home page --------------------------------------
+
+test('my.ba3a.dev: a shared link to the home page shows the social picture, every other page keeps its own image', () => {
+  const social = `${site.baseUrl}/assets/brand/social.png`;
+  const home = output('my.ba3a.dev', 'index.html');
+  assert.ok(home.includes(`<meta property="og:image" content="${social}">`), 'og:image of the home page');
+  assert.ok(home.includes(`<meta name="twitter:image" content="${social}">`), 'twitter:image of the home page');
+  assert.equal([...home.matchAll(/social\.png/g)].length, 2, 'the picture is named in the two tags and nowhere else');
+  // The 404 page uses the default image, so it names the picture without help; the pages of the blog keep their cards.
+  for (const file of listFiles(join(dist, 'my.ba3a.dev')).filter((name) => name.endsWith('.html') && name !== 'index.html' && name !== '404.html')) {
+    const html = read(join(dist, 'my.ba3a.dev', ...file.split('/')));
+    const image = /<meta property="og:image" content="([^"]+)">/.exec(html);
+    if (image) assert.ok(image[1] !== social || file === '404.html', `${file} keeps its own preview image`);
+  }
 });

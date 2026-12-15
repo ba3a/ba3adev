@@ -11,7 +11,7 @@ default theme (see `github.com/ba3a/coffer/blob/v0.1.0/docs/themes.md`).
 | File | What it does |
 | --- | --- |
 | `assets/my.css` | Overrides coffer's colour and font custom properties for light and dark (`prefers-color-scheme` and the theme switch), declares the web fonts, arranges the centred header and styles the 404 page. |
-| `templates/base.njk` | `{% extends "coffer:base.njk" %}`. Overrides the `head` block (with `super()`, to add the stylesheet and the font preloads) the `footer` block (with `super()`, to link the word "coffer" of the credit line to <https://ba3a.dev/made/coffer/>) and the `nav` block of the header. No other template or block is replaced. |
+| `templates/base.njk` | `{% extends "coffer:base.njk" %}`. Overrides the `head` block (with `super()`, to add the stylesheet and the font preloads) the `footer` block (with `super()`, to link the word "coffer" of the credit line to <https://ba3a.dev/made/coffer/>) the `page_meta` block (with `super()`, on the home page only, to show the social picture instead of the generated card of the blog index, which is the home page of this site) and the `nav` block of the header. No other template or block is replaced. |
 | `i18n/ru.yaml` | The tagline of the header and the copy of the 404 page. |
 | `theme.yaml`, `card.svg.njk`, `fonts/` | The title card for link previews: warm paper in a thin terracotta frame, set in Literata Bold. |
 | `assets/fonts/` | The self-hosted web font files and their license. |
@@ -63,12 +63,15 @@ preference, dark and light by the theme switch.
 | `icon-192.png`, `icon-512.png` | App icons, with the tile. |
 | `logo.svg`, `logo.png` | The mark on the tile (512 px for the PNG). |
 | `logo-dark.svg`, `logo-dark.png` | The bare letter, transparent (512 px for the PNG). |
+| `social.svg`, `social.png` | The picture shown when a link is shared (see below). |
 
 The pages link the `.ico` first (`sizes="any"`), then the SVG, then the apple
 touch icon, from `templates/base.njk`. The small raster sizes carry a little extra
 ink, because the brush is thin. Do not edit the files by hand: change the script
 and run it again; `scripts/test/make-my-brand.test.mjs` checks that the committed
 SVG files are the generated ones.
+
+**The social picture** (`social.png`, 1200 x 630, and the `social.svg` it comes from) shows the big logo, the name and the tagline of the site, on paper with the terracotta frame of the title cards. `node scripts/make-social.mjs` draws both pictures of the repository, reading the logo from this folder; the text is outlined with the card font of the theme, so the SVG needs no font. `defaultImage` in `coffer.yaml` names the PNG: the home page, the 404 page and every page without a card of its own show it when a link is shared. `scripts/test/make-social.test.mjs` checks the size, the text, the contrast and that the committed SVG is the generated one.
 
 - Letterform: the glyph U+054E of Vrdznagir (brush writing), by Levon Chkolyan,
   2020, free for personal and commercial use

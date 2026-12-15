@@ -56,6 +56,7 @@ preference, dark and light by the theme switch.
 | `icon-192.png`, `icon-512.png` | App icons, with the tile. |
 | `logo.svg`, `logo.png` | The mark on the tile (512 px for the PNG). |
 | `logo-dark.svg`, `logo-dark.png` | The bare letter, transparent (512 px for the PNG). |
+| `social.svg`, `social.png` | The picture shown when a link is shared (see below). |
 
 `templates/base.njk` links the `.ico` first (`sizes="any"`), then the SVG, then
 the apple touch icon. The landing page of a project links its own pictures
@@ -65,6 +66,8 @@ the mark, so the small raster sizes get a heavier one. Do not edit the files by
 hand: change the script and run it again; `scripts/test/make-ba3a-brand.test.mjs`
 checks that the committed SVG files are the generated ones. The mark is drawn
 from plain shapes: there is no font and no third-party artwork in it.
+
+**The social picture** (`social.png`, 1200 x 630, and the `social.svg` it comes from) shows the big logo, the name and the line "Senior Developer", on the slate of the dark scheme. `node scripts/make-social.mjs` draws both pictures of the repository, reading the logo from this folder; the text is outlined with the card font of the theme, so the SVG needs no font. `defaultImage` in `coffer.yaml` names the PNG: the home page, the 404 page and every page without a card of its own show it when a link is shared. `scripts/test/make-social.test.mjs` checks the size, the text, the contrast and that the committed SVG is the generated one.
 
 ## Navigation
 
