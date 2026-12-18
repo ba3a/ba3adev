@@ -144,6 +144,17 @@ export function idsOf(html) {
 }
 
 /**
+ * The initial of a post (coffer 0.5.4) stands in a span that splits its first word.
+ *
+ * @param {string} html
+ * @returns {string} The HTML with the letters and marks of the initials unwrapped.
+ */
+function withoutInitials(html) {
+  // The mark stands inside the initial, so it goes first.
+  return html.replace(/<span class="initial-mark">([^<]*)<\/span>/g, '$1').replace(/<span class="initial">([^<]*)<\/span>/g, '$1');
+}
+
+/**
  * Assert that a page shows the whole body of each of its posts, in the layout the engine gives
  * `index: full`.
  *
@@ -158,7 +169,7 @@ export function assertFullPosts(label, html, posts, sourceOf) {
   const start = main.indexOf('<ol class="post-list">');
   assert.ok(start >= 0, `${label}: has a post list`);
   // The part of the page that holds the posts; a tag page puts a list of subtags above it.
-  const list = fold(main.slice(start));
+  const list = fold(withoutInitials(main.slice(start)));
 
   assert.equal((main.match(/<h1[\s>]/g) ?? []).length, 1, `${label}: one h1`);
   assert.equal((list.match(/<h2[\s>]/g) ?? []).length, posts.length, `${label}: one h2 per post and no other`);

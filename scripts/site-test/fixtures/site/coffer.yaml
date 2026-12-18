@@ -21,7 +21,7 @@ sites:
     contentDir: content/ba3a.dev
     theme: ../../../../themes/ba3a
     contentLicense: Fixture text, no rights reserved
-    typography: { hangLines: true }
+    typography: { hangLines: true, initials: true }
     links:
       - { label: Code, url: "https://code.example/fixture" }
       - { label: Email, url: "mailto:hello@ba3a.example" }
@@ -43,7 +43,7 @@ sites:
     contentDir: content/my.ba3a.dev
     theme: ../../../../themes/my
     contentLicense: Тестовый текст, без ограничений
-    typography: { hangLines: true }
+    typography: { hangLines: true, initials: true }
     # The content folder is also the folder of the root blog, so it holds posts only.
     blogs:
       - { id: blog, dir: content/my.ba3a.dev, prefix: "", title: Блог, index: full }

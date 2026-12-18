@@ -10,7 +10,7 @@ sites:
     contentDir: content/ba3a.dev
     theme: themes/ba3a
     contentLicense: All rights reserved
-    typography: { hangLines: true }
+    typography: { hangLines: true, initials: true }
     # Shown on the home page only, under the profile. The CV (cv.yaml) does not list it.
     links:
       - { label: Hire me on Fiverr, url: "https://www.fiverr.com/sellers/vasilypetrov42" }
@@ -36,7 +36,7 @@ sites:
     contentDir: content/my.ba3a.dev
     theme: themes/my
     contentLicense: Все права защищены
-    typography: { hangLines: true }
+    typography: { hangLines: true, initials: true }
     # content/my.ba3a.dev is both the content directory and the directory of the
     # root blog, so only posts may be placed there. Pages, made/ and other
     # Markdown files would be read as posts.
