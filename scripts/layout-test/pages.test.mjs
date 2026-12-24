@@ -1,6 +1,6 @@
 // Layout of the pages of the ba3a theme that need their own checks, in a browser: the landing
 // page, a post with a table of contents, the documentation pages and the game page. It serves the
-// production build of the fixture site (built by `npm run test:sites`) and measures boxes and
+// production build of the fixture site (built by scripts/lib/fixture-build.mjs) and measures boxes and
 // computed styles at 375 and 1280 px. It compares no pixels.
 //
 // It also saves one full-page screenshot of each type of page of the fixture to
@@ -20,10 +20,11 @@ import { chromium } from 'playwright-core';
 import { collectGeometry } from '../lib/collect-geometry.mjs';
 import { checkFrame, checkRuleEnds, checkScrollWidth, closeTo, formatFailure } from '../lib/geometry.mjs';
 import { findBrowser } from './lib/browser.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureConfig = join(root, 'scripts', 'site-test', 'fixtures', 'site', CONFIG_FILE_NAME);
-const dist = join(root, '.cache', 'test-fixture-dist', 'production');
+const dist = join(await ensureFixtureBuild(), 'production');
 const shots = join(root, '.cache', 'layout-screenshots');
 const config = loadConfig({ configPath: fixtureConfig });
 const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => candidate.id === 'ba3a.dev'));

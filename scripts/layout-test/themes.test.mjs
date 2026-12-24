@@ -1,7 +1,7 @@
 // Layout of the two themes in a browser: the frame of the page, the lists of posts, whole posts on
 // the list pages, wide content, the footer, the links under the home sections and the header
-// mark. It serves the production build of the fixture site (fixtures/site/, built into
-// .cache/test-fixture-dist by `npm run test:sites`) and measures boxes and computed styles at
+// mark. It serves the production build of the fixture site (built by
+// scripts/lib/fixture-build.mjs) and measures boxes and computed styles at
 // 375 and 1280 px in the light and the dark colour scheme. It compares no pixels.
 //
 // Every page address comes from the manifest of the build and every expected value from the
@@ -37,10 +37,11 @@ import {
 import { listPages } from '../site-test/lib/full-posts.mjs';
 import { findBrowser } from './lib/browser.mjs';
 import { measurePage, measureSchemes } from './lib/measure.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureConfig = join(root, 'scripts', 'site-test', 'fixtures', 'site', CONFIG_FILE_NAME);
-const dist = join(root, '.cache', 'test-fixture-dist', 'production');
+const dist = join(await ensureFixtureBuild(), 'production');
 const config = loadConfig({ configPath: fixtureConfig });
 
 const WIDTHS = [375, 1280];
@@ -61,7 +62,7 @@ const FOOTER_ALIGN = /** @type {Record<string, 'left' | 'center'>} */ ({ ba3a: '
 /** @param {string} siteId @returns {Manifest} */
 function manifestOf(siteId) {
   const path = join(dist, siteId, MANIFEST_FILE_NAME);
-  assert.ok(existsSync(path), `${path} exists (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `${path} exists`);
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 

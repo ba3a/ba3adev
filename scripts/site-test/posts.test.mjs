@@ -1,6 +1,6 @@
 // Assertions about the posts of the fixture site and the pages built from them. They read the
-// output of `npm run test:sites` (`.cache/test-fixture-dist/production` and `/preview`), the
-// fixture `coffer.yaml` and the fixture sources. They run no build and restore no photos.
+// output of scripts/lib/fixture-build.mjs (`production` and `preview`), the fixture `coffer.yaml`
+// and the fixture sources. They restore no photos.
 // Every expected value is taken from the sources or the configuration, never from a copy here.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,10 +23,11 @@ import {
 } from 'coffer';
 
 import { assertFullPosts, listPages, mainOf, readManifest } from './lib/full-posts.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist');
+const dist = await ensureFixtureBuild();
 const config = loadConfig({ configPath: join(fixtureDir, CONFIG_FILE_NAME) });
 
 /** The shortest outline the engine gives a table of contents (DEFAULT_TOC_MIN_HEADINGS of the engine). */
@@ -41,7 +42,7 @@ const TOC_MIN_HEADINGS = 4;
  */
 function outDir(mode, siteId) {
   const dir = join(dist, mode, siteId);
-  assert.ok(existsSync(dir), `${dir} exists (run "npm run test:sites")`);
+  assert.ok(existsSync(dir), `${dir} exists`);
   return dir;
 }
 
@@ -485,7 +486,7 @@ describe('the location policy', () => {
   }
 
   test('the build report lists exactly the posts that publish an exact position, and has no error', () => {
-    const report = JSON.parse(readFileSync(join(fixtureDir, '.coffer', 'report.json'), 'utf8'));
+    const report = JSON.parse(readFileSync(join(dist, 'report.json'), 'utf8'));
     assert.deepEqual(report.errors, []);
     for (const { site, blogs } of sites) {
       const manifest = /** @type {any} */ (readManifest(outDir('production', site.id)));

@@ -1,7 +1,7 @@
-// Removes the output of the previous `npm run test:sites` or `check:real`, so
+// Removes the output of the previous `npm run build:fixture` or `check:real`, so
 // that a stale file can never hide a problem in the next build. The paths are
 // fixed. One optional argument picks what to remove: `fixture` (the fixture
-// site, for `test:sites`), `real` (the real sites, for `check:real`) or `all`
+// site, for `build:fixture`), `real` (the real sites, for `check:real`) or `all`
 // (the default). On Windows an indexer or antivirus can
 // hold a file for a moment, so a failed removal is retried.
 //

@@ -540,6 +540,57 @@ function photoExif(photo, index) {
 }
 
 /**
+ * Puts the values of the EXIF data in one order: the numbers, then the texts, each in the order of
+ * their tags. It is the order of the photos in the lock file and of the committed fixture photos. The libraries below sharp write
+ * the values that do not fit in a tag in an order that differs between operating systems, so the
+ * same photo had other bytes, and another hash than the lock file, on Linux than on Windows.
+ *
+ * @param {Buffer} jpeg A JPEG whose first segment is the EXIF data, as sharp writes it.
+ * @returns {Buffer} The same photo; only the order of the values can differ.
+ */
+export function orderExifValues(jpeg) {
+  if (jpeg.readUInt16BE(2) !== 0xffe1 || jpeg.toString('latin1', 6, 12) !== 'Exif\0\0') throw new Error('the photo does not start with EXIF data');
+  const result = Buffer.from(jpeg);
+  const tiff = result.subarray(12, 4 + jpeg.readUInt16BE(4));
+  const source = Buffer.from(tiff);
+  if (source.toString('latin1', 0, 4) !== 'II*\0') throw new Error('the EXIF data is not little-endian TIFF');
+  // Bytes of one value, by the number of its type (TIFF 6.0 and EXIF).
+  const sizes = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+
+  /** @param {number} ifd Offset of a list of tags. */
+  const order = (ifd) => {
+    /** @type {{ field: number, from: number, length: number, text: boolean }[]} */
+    const values = [];
+    for (let index = 0; index < source.readUInt16LE(ifd); index += 1) {
+      const entry = ifd + 2 + index * 12;
+      const tag = source.readUInt16LE(entry);
+      const type = source.readUInt16LE(entry + 2);
+      const size = sizes[type];
+      if (!size) throw new Error(`the EXIF tag ${tag} has an unknown type`);
+      const length = size * source.readUInt32LE(entry + 4);
+      // The camera settings and the position are lists of tags of their own.
+      if (tag === 0x8769 || tag === 0x8825) order(source.readUInt32LE(entry + 8));
+      else if (length > 4) values.push({ field: entry + 8, from: source.readUInt32LE(entry + 8), length, text: type === 2 });
+    }
+    // Every value starts at an even offset, and the values of a list follow each other.
+    const padded = (/** @type {number} */ length) => length + (length % 2);
+    const places = [...values].sort((a, b) => a.from - b.from);
+    for (const [index, value] of places.entries()) {
+      if (index > 0 && value.from !== places[index - 1].from + padded(places[index - 1].length)) throw new Error('the EXIF values do not follow each other');
+    }
+    let to = places[0]?.from ?? 0;
+    for (const { field, from, length } of [...values.filter(({ text }) => !text), ...values.filter(({ text }) => text)]) {
+      tiff.writeUInt32LE(to, field);
+      tiff.fill(0, to, to + padded(length));
+      source.copy(tiff, to, from, from + length);
+      to += padded(length);
+    }
+  };
+  order(source.readUInt32LE(4));
+  return result;
+}
+
+/**
  * @param {ReadonlyArray<Photo>} list
  * @param {string} root The repository whose theme font is used.
  * @returns {Promise<Map<string, Buffer>>} The bytes of each photo, by its path from the repository root.
@@ -553,7 +604,7 @@ async function renderPhotos(list, root) {
       .jpeg({ quality: PHOTO_QUALITY, mozjpeg: false, progressive: false, chromaSubsampling: '4:2:0', optimiseCoding: false })
       .withExif(photoExif(photo, index))
       .toBuffer();
-    photos.set(photo.path, bytes);
+    photos.set(photo.path, orderExifValues(bytes));
   }
   return photos;
 }

@@ -9,7 +9,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadConfig } from '../../node_modules/coffer/src/config.js';
-import { matchGlob } from '../../node_modules/coffer/src/docs/glob.js';
+import { matchGlob } from '../../node_modules/coffer/src/core/glob.js';
 import { parseEnvFile } from '../../node_modules/coffer/src/media/credentials.js';
 import { parseLock, renderLock } from '../../node_modules/coffer/src/media/lock.js';
 import { gitignoreText, mediaContext } from '../../node_modules/coffer/src/media/sync.js';

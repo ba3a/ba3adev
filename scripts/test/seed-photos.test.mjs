@@ -17,7 +17,7 @@ import exifr from 'exifr';
 import sharp from 'sharp';
 
 import { loadConfig } from '../../node_modules/coffer/src/config.js';
-import { matchGlob } from '../../node_modules/coffer/src/docs/glob.js';
+import { matchGlob } from '../../node_modules/coffer/src/core/glob.js';
 import { parseLock, renderLock } from '../../node_modules/coffer/src/media/lock.js';
 import {
   PHOTO_SIZE,

@@ -1,8 +1,8 @@
 # The fixture site of the site tests: a made-up copy of the two sites of the repository, with the
 # same themes and settings as the coffer.yaml at the repository root (fixture-site.test.mjs checks
-# that) but its own content and .example addresses. "npm run build:fixture" builds it into
-# .cache/test-fixture-dist. It builds the preview first, so the report in .coffer/ is the one of
-# the production build.
+# that) but its own content and .example addresses. scripts/lib/fixture-build.mjs builds it into
+# .cache/test-fixture-dist when a test asks for it and an input has changed; "npm run build:fixture"
+# always builds it.
 #
 # The build must need no network and no clone: do not add a git docs source or a remote video.
 #

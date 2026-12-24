@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
-const dist = join(import.meta.dirname, '../../.cache/test-fixture-dist/production/ba3a.dev');
+const dist = join(await ensureFixtureBuild(), 'production', 'ba3a.dev');
 const read = (file) => readFileSync(join(dist, file));
 
 test('ba3a.dev: the home page shows the profile, one h1 and the Person data', () => {

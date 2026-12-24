@@ -1,9 +1,8 @@
 // Rules about the landing pages of the ba3a site and the layout that renders them
 // (themes/ba3a/templates/partials/landing.njk, project-tool.njk, assets/landing.css), checked
 // on the fixture site: the projects of the fixture that have a landing file, the fixture landing
-// file of each (from the folders under fixtures/) and the production build in
-// `.cache/test-fixture-dist/production`. `npm run test:sites` builds that output and runs
-// `coffer check` on it before these tests start.
+// file of each (from the folders under fixtures/) and the production build of
+// scripts/lib/fixture-build.mjs.
 //
 // Every expected value comes from the fixture: a marker, an item or a layout option of a landing
 // file is counted in that file, never written here as a literal, and no sentence of a landing file
@@ -24,10 +23,11 @@ import { loadConfig } from 'coffer';
 import { contrastFailures, readFrontMatter, resolveAccent } from './lib/landing-palette.mjs';
 import { hasSectionMarker, landingStyle, sourceHasSectionMarker } from './lib/landing-markup.mjs';
 import { readRules } from './lib/wcag.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist', 'production', 'ba3a.dev');
+const dist = join(await ensureFixtureBuild(), 'production', 'ba3a.dev');
 const themeDir = join(root, 'themes', 'ba3a');
 const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
 const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => candidate.id === 'ba3a.dev'));
@@ -37,7 +37,7 @@ const css = readFileSync(join(themeDir, 'assets', 'landing.css'), 'utf8');
 /** @param {string} file Path inside the output of ba3a.dev. @returns {string} */
 function output(file) {
   const path = join(dist, ...file.split('/'));
-  assert.ok(existsSync(path), `ba3a.dev/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `ba3a.dev/${file} exists`);
   // Typography joins words with no-break spaces; the tests compare the words.
   return readFileSync(path, 'utf8').replace(/\r\n?/g, '\n').replaceAll(' ', ' ');
 }

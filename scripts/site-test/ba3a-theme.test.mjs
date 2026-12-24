@@ -1,6 +1,6 @@
-// Assertions about the theme of ba3a.dev (themes/ba3a), on the fixture site. `npm run test:sites`
-// builds the fixture into `.cache/test-fixture-dist/production` first; these tests read the theme
-// sources, the engine's templates and that output. Every colour used in the contrast checks is read
+// Assertions about the theme of ba3a.dev (themes/ba3a), on the fixture site. They read the
+// theme sources, the engine's templates and the production build of scripts/lib/fixture-build.mjs.
+// Every colour used in the contrast checks is read
 // from the theme's own stylesheet, theme.yaml and logo files.
 //
 // The layout of the theme (the frame, the rules between posts, the footer, whole posts, the
@@ -18,10 +18,11 @@ import { CARD_HEIGHT, CARD_WIDTH, createCardMaker, loadConfig } from 'coffer';
 
 import { listPages, mainOf, readManifest } from './lib/full-posts.mjs';
 import { contrastRatio, readRules, readSchemes } from './lib/wcag.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist', 'production');
+const dist = join(await ensureFixtureBuild(), 'production');
 const themeDir = join(root, 'themes', 'ba3a');
 const engineTheme = join(root, 'node_modules', 'coffer', 'theme');
 const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
@@ -38,7 +39,7 @@ const blog = site.blogs[0];
  */
 function output(siteId, file) {
   const path = join(dist, siteId, ...file.split('/'));
-  assert.ok(existsSync(path), `${siteId}/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `${siteId}/${file} exists`);
   return readFileSync(path, 'utf8');
 }
 

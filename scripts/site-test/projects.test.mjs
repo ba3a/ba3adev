@@ -1,7 +1,6 @@
 // Rules about the projects of the ba3a site, checked on the fixture site: its sources
-// (fixtures/site/content/ba3a.dev/projects), its configuration and its production build in
-// `.cache/test-fixture-dist/production`. `npm run test:sites` builds that output and runs
-// `coffer check` on it before these tests start. The tests select projects by kind and by the
+// (fixtures/site/content/ba3a.dev/projects), its configuration and its production build, made by
+// scripts/lib/fixture-build.mjs. The tests select projects by kind and by the
 // presence of a landing page; every expected value comes from a `project.yaml` of the fixture.
 // Nothing here reads `content/` of the repository or a cloned repository.
 import { test } from 'node:test';
@@ -14,10 +13,11 @@ import { parse as parseYaml } from 'yaml';
 import { loadConfig } from 'coffer';
 
 import { contrastRatio, readSchemes } from './lib/wcag.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist', 'production', 'ba3a.dev');
+const dist = join(await ensureFixtureBuild(), 'production', 'ba3a.dev');
 const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
 const site = /** @type {import('coffer').SiteConfig} */ (config.sites.find((candidate) => candidate.id === 'ba3a.dev'));
 const projectsDir = /** @type {string} */ (site.projects?.dir);
@@ -34,7 +34,7 @@ function readText(path) {
 /** @param {string} file Path inside the built site, with forward slashes. */
 function output(file) {
   const path = join(dist, ...file.split('/'));
-  assert.ok(existsSync(path), `ba3a.dev/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `ba3a.dev/${file} exists`);
   // Typography joins words with no-break spaces; the tests compare the words.
   return readText(path).replaceAll(' ', ' ');
 }

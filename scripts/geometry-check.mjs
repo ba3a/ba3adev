@@ -3,7 +3,7 @@
 //
 //   node scripts/geometry-check.mjs [--dist <dir>] [--site <id>]... [--page <name>]... [--help]
 //
-// It serves a build (default `.cache/test-dist`, made by `npm run test:sites` or
+// It serves a build (default `.cache/test-dist`, made by `npm run check:real` or
 // `coffer build --out .cache/test-dist`) on the loopback interface with `startServer` from
 // coffer, opens each page of the matrix at the widths 320, 375, 768, 1024 and 1440 in the light
 // and the dark colour scheme (emulated), and checks on each:
@@ -100,7 +100,7 @@ export async function main(argv, io, { env = process.env, exists = existsSync } 
   const siteIds = [...new Set(cells.map((cell) => cell.site))];
   for (const id of siteIds) {
     if (!existsSync(join(dist, id, 'index.html'))) {
-      io.err(`geometry-check: ${join(dist, id)} has no build (run "coffer build --out .cache/test-dist" or "npm run test:sites")`);
+      io.err(`geometry-check: ${join(dist, id)} has no build (run "coffer build --out .cache/test-dist" or "npm run check:real")`);
       return 2;
     }
   }

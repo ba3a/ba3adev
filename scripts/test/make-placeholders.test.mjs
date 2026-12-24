@@ -21,6 +21,7 @@ import {
   FIXTURE_PHOTOS,
   KEY_ART_SIZE,
   LOGO_SIZE,
+  orderExifValues,
   renderFixturePhotos,
   renderPlaceholders,
   writeFixturePhotos,
@@ -195,6 +196,24 @@ test('the committed fixture photos are what the script writes, byte for byte', a
   for (const [path, bytes] of photos) {
     assert.ok(readFileSync(join(root, ...path.split('/'))).equals(bytes), `${path} is up to date; run "node scripts/make-placeholders.mjs --fixture-photos"`);
   }
+});
+
+test('the EXIF values of a photo are put in one order, whatever order the image library wrote', async () => {
+  const [photo] = (await renderFixturePhotos()).values();
+  // The camera's Make (tag 0x010f, 23 bytes) and Model (0x0110, 10 bytes) are the first two values.
+  const shuffled = Buffer.from(photo);
+  const tiff = shuffled.subarray(12);
+  const [make, model] = [tiff.readUInt32LE(10 + 8), tiff.readUInt32LE(22 + 8)];
+  assert.equal(model, make + 24);
+  const [makeBytes, modelBytes] = [Buffer.from(tiff.subarray(make, make + 24)), Buffer.from(tiff.subarray(model, model + 10))];
+  modelBytes.copy(tiff, make);
+  makeBytes.copy(tiff, make + 10);
+  tiff.writeUInt32LE(make + 10, 10 + 8);
+  tiff.writeUInt32LE(make, 22 + 8);
+  assert.ok(!shuffled.equals(photo));
+  assert.equal((await exifr.parse(shuffled)).Make, 'Placeholder Camera Co.');
+  assert.ok(orderExifValues(shuffled).equals(photo));
+  assert.ok(orderExifValues(photo).equals(photo), 'a photo in order stays as it is');
 });
 
 test('writing the fixture photos is idempotent, and replaces a file that differs', async () => {

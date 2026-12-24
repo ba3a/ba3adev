@@ -1,6 +1,5 @@
-// Rules about the output of the two sites, checked on the fixture site. `npm run test:sites`
-// builds the fixture (scripts/site-test/fixtures/site) into `.cache/test-fixture-dist` and runs
-// `coffer check` on it before it starts these tests. They read the fixture `coffer.yaml`, the
+// Rules about the output of the two sites, checked on the fixture site
+// (scripts/site-test/fixtures/site), built by scripts/lib/fixture-build.mjs. They read the fixture `coffer.yaml`, the
 // fixture sources and the production output. Every expected value comes from them, so a new
 // fixture post needs no change here. They read nothing below `content/` of the repository.
 import { test } from 'node:test';
@@ -13,10 +12,11 @@ import { loadConfig } from 'coffer';
 import sharp from 'sharp';
 
 import { assertFullPosts, listPages, mainOf, readManifest, readPage, readPostSource } from './lib/full-posts.mjs';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist', 'production');
+const dist = join(await ensureFixtureBuild(), 'production');
 const config = loadConfig({ configPath: join(fixtureDir, 'coffer.yaml') });
 
 /**
@@ -28,7 +28,7 @@ function output(site, file) {
   const path = join(dist, site, ...file.split('/'));
   assert.ok(
     existsSync(path),
-    `${site}/${file} exists in .cache/test-fixture-dist/production (run "npm run test:sites", which builds the fixture first)`,
+    `${site}/${file} exists`,
   );
   return readFileSync(path, 'utf8');
 }

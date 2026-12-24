@@ -1,6 +1,5 @@
 // The fixture site (fixtures/site/), a made-up copy of the two sites that the site tests read.
-// `npm run test:sites` builds it into `.cache/test-fixture-dist` (production and preview) and
-// runs `coffer check` on both before these tests start. Expected values come from the fixture
+// scripts/lib/fixture-build.mjs builds it (production and preview) and runs `coffer check` on both. Expected values come from the fixture
 // sources and the configurations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,17 +11,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parse as parseYaml } from 'yaml';
 import { CONFIG_FILE_NAME, MANIFEST_FILE_NAME, discoverPosts, loadConfig } from 'coffer';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureDir = join(root, 'scripts', 'site-test', 'fixtures', 'site');
 const configPath = join(fixtureDir, CONFIG_FILE_NAME);
-const dist = join(root, '.cache', 'test-fixture-dist');
+const dist = await ensureFixtureBuild();
 const config = loadConfig({ configPath });
 const real = loadConfig({ configPath: join(root, CONFIG_FILE_NAME) });
 
 /** @param {string} path @returns {string} */
 function read(path) {
-  assert.ok(existsSync(path), `${path} exists (run "npm run test:sites")`);
+  assert.ok(existsSync(path), `${path} exists`);
   return readFileSync(path, 'utf8');
 }
 

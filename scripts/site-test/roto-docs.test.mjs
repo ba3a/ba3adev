@@ -3,8 +3,7 @@
 // reference types, the Dokka reference from the stand-in Gradle program, the link back to the
 // site, and the report of undocumented declarations.
 //
-// `npm run test:sites` builds the fixture site (scripts/site-test/fixtures/site) into
-// `.cache/test-fixture-dist` and runs `coffer check` on it before these tests start. The docs of
+// scripts/lib/fixture-build.mjs builds the fixture site (scripts/site-test/fixtures/site). The docs of
 // the project come from the folder scripts/site-test/fixtures/roto-mini/repo, so the build uses no
 // network, no clone and no Gradle. The real roto repository is tested by
 // scripts/site-test/real/ (`npm run check:real`).
@@ -15,18 +14,19 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parse as parseYaml } from 'yaml';
-import { SymbolIndex, parseDokkaPages } from '../../node_modules/coffer/src/docs/symbols.js';
+import { SymbolIndex, parseDokkaPages } from '../../node_modules/coffer/src/plugins/projects/docs/symbols.js';
+import { ensureFixtureBuild } from '../lib/fixture-build.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixtureSite = join(root, 'scripts', 'site-test', 'fixtures', 'site');
-const dist = join(root, '.cache', 'test-fixture-dist', 'production', 'ba3a.dev');
+const dist = join(await ensureFixtureBuild(), 'production', 'ba3a.dev');
 const docsUrl = '/made/pixelmill/docs/';
 const referenceUrl = `${docsUrl}reference/`;
 const initScript = join(root, 'build-support', 'dokka', 'dokka-init.gradle.kts');
 
 /** @param {string} file Path relative to the output of the site. @returns {string} */
 const page = (file) => {
-  assert.ok(existsSync(join(dist, file)), `${file} exists (run "npm run test:sites")`);
+  assert.ok(existsSync(join(dist, file)), `${file} exists`);
   return readFileSync(join(dist, file), 'utf8');
 };
 
@@ -109,7 +109,7 @@ test('the reference of the fixture is published with a link back to the site', (
 });
 
 test('public declarations without KDoc appear in the report, and the build passed', () => {
-  const report = JSON.parse(readFileSync(join(fixtureSite, '.coffer', 'report.json'), 'utf8'));
+  const report = JSON.parse(readFileSync(join(dist, '..', '..', 'report.json'), 'utf8'));
   assert.deepEqual(report.errors, []);
   const names = ['com.roto.core/topLevelFun/#/', 'com.roto.core/Undoc/', 'com.roto.core/Undoc/foo/#kotlin.Int/'];
   assert.match(declaration.docs.reference.undocumented.pattern, /Undocumented/);
