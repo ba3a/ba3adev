@@ -26,6 +26,6 @@
     "playwright-core": "1.64.1"
   },
   "dependencies": {
-    "coffer": "git+https://github.com/ba3a/coffer.git#semver:>=0.5.0"
+    "coffer": "git+https://github.com/ba3a/coffer.git#f4ac253da50f55647b61be4f1d34bc357fd86bdb"
   }
 }

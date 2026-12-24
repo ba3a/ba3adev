@@ -6,6 +6,9 @@
 //   tags.txt  the output of `git ls-remote --tags https://github.com/ba3a/coffer.git`
 //   build-info.json  the live build-info.json of each site (it names the engine version)
 //
+// A coffer pinned to a commit (`#` and the 40 characters of its hash) follows no release: the
+// answer is "no", and the push that changes the pin deploys it.
+//
 // A missing range, no release in the range, or a build-info without a version is an error (exit
 // 1): "could not tell" is never turned into "no" or "yes".
 import { readFileSync } from 'node:fs';
@@ -41,7 +44,9 @@ function floorOf(dependency) {
  * @returns {{ needed: boolean, site: string, reasons: { code: string, message: string }[] }}
  */
 export function answer(packageJson, tags, sites) {
-  const floor = floorOf(JSON.parse(packageJson).dependencies?.coffer ?? '');
+  const dependency = JSON.parse(packageJson).dependencies?.coffer ?? '';
+  if (/\.git#[0-9a-f]{40}$/.test(dependency)) return { needed: false, site: 'coffer', reasons: [] };
+  const floor = floorOf(dependency);
   const versions = [...tags.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => parse(m[1])).filter((v) => compare(v, floor) >= 0);
   if (versions.length === 0) throw new Error('no coffer release is in the range of package.json');
   const newest = versions.reduce((a, b) => (compare(a, b) >= 0 ? a : b));

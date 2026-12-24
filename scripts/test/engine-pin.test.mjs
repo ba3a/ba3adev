@@ -5,14 +5,15 @@ import { test } from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const json = (path) => JSON.parse(read(path));
-// 0.5.0 is the first release that knows cv.yaml; an older one ignores the file.
-const range = 'git+https://github.com/ba3a/coffer.git#semver:>=0.5.0';
+// Temporary: the commit of coffer 0.6.2, until its tag is pushed. Then go back to the range
+// '#semver:>=0.5.0' (0.5.0 is the first release that knows cv.yaml; an older one ignores the file).
+const range = 'git+https://github.com/ba3a/coffer.git#f4ac253da50f55647b61be4f1d34bc357fd86bdb';
 
-test('package.json follows every coffer release from 0.5.0 on', () => {
+test('package.json pins coffer to the commit of 0.6.2', () => {
   assert.equal(json('package.json').dependencies.coffer, range);
 });
 
-test('package-lock.json resolves coffer to a release in the range', () => {
+test('package-lock.json resolves coffer to the pinned commit', () => {
   const lock = json('package-lock.json');
   assert.equal(lock.packages[''].dependencies.coffer, range);
   const entry = lock.packages['node_modules/coffer'];

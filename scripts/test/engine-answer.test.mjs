@@ -25,3 +25,8 @@ test('a range without a >= version, no release in the range and a build-info wit
   assert.throws(() => answer(pkg('0.9.0'), tags, []), /no coffer release/);
   assert.throws(() => answer(pkg('0.2.1'), tags, [{ site: 'a', buildInfo: '{}' }]), /no engineVersion/);
 });
+
+test('a coffer pinned to a commit follows no release', () => {
+  const pinned = JSON.stringify({ dependencies: { coffer: `git+https://github.com/ba3a/coffer.git#${'a'.repeat(40)}` } });
+  assert.deepEqual(answer(pinned, tags, [{ site: 'a', buildInfo: live('0.2.1') }]), { needed: false, site: 'coffer', reasons: [] });
+});
